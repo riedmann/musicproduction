@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Musikproduktion</title>
+<meta name="theme-color" content="#121316">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{
+  --bg:#121316; --panel:#1a1c20; --panel2:#23262c; --line:#2e323a;
+  --text:#e7e9ee; --muted:#8b919c; --accent:#f0a33a; --accent2:#5fb3f0;
+  --note:#b48cf0; --ok:#4caf7a; --danger:#e5534b;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 11px;cursor:pointer}
+button:hover{border-color:#4a505b}
+button.primary{background:var(--accent);border-color:var(--accent);color:#1a1205;font-weight:600}
+button.link{background:none;border:none;padding:0;color:var(--accent2)}
+button.icon{background:none;border:none;padding:3px 7px;color:var(--muted)}
+button.icon:hover{color:var(--text)}
+button:disabled{opacity:.35;cursor:default}
+.danger-text{color:var(--danger)!important}
+input,select,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 9px}
+textarea{width:100%;resize:vertical;display:block}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+code{background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:12px}
+.muted{color:var(--muted)} .small{font-size:12px} .grow{flex:1} .nowrap{white-space:nowrap}
+.badge{background:var(--accent);color:#1a1205;border-radius:9px;font-size:11px;font-weight:700;padding:0 6px;line-height:17px;min-width:18px;text-align:center;display:inline-block}
+
+/* Start */
+.start{display:grid;place-items:center;min-height:100vh;padding:20px}
+.start-card{max-width:480px;padding:32px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.start-card h1{margin-top:0}
+#startActions{display:flex;flex-direction:column;gap:8px;margin:22px 0}
+#startActions button{padding:10px}
+.warn{color:var(--danger)}
+
+/* Layout */
+#app{display:grid;grid-template-columns:260px 1fr;height:100vh}
+aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.brand{padding:16px 16px 2px;font-weight:700;font-size:15px}
+#saveState{font-weight:400;font-size:11px;color:var(--muted);margin-left:6px}
+#saveState.err{color:var(--danger)}
+.folder{padding:0 16px 12px;color:var(--muted);font-size:12px}
+#tree{flex:1;overflow:auto;padding:4px 8px}
+.album-row,.song-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;cursor:pointer}
+.album-row{font-weight:600}
+.album-row:hover,.song-row:hover{background:var(--panel2)}
+.active{background:var(--panel2);box-shadow:inset 2px 0 0 var(--accent)}
+.songs{padding-left:18px;margin-bottom:6px}
+.songs .link{padding:4px 8px;font-size:12px}
+.caret{width:10px;color:var(--muted);font-size:11px}
+.pad{padding:8px}
+.side-foot{border-top:1px solid var(--line);padding:10px 12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.side-foot .primary{align-self:stretch}
+main{overflow:auto;min-width:0}
+.view{max-width:980px;margin:0 auto;padding:28px 32px 80px}
+.page-head{display:flex;align-items:flex-end;gap:16px;justify-content:space-between;margin-bottom:14px}
+h1{margin:2px 0 0;font-size:26px}
+h2{font-size:16px;margin:0}
+h3{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 0 6px;font-weight:600}
+.crumb{color:var(--muted);font-size:12px}
+.head-actions{display:flex;gap:6px}
+
+/* Song */
+.tracks,.version-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.label{color:var(--muted);font-size:12px;width:72px}
+.chip{display:inline-flex;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 2px 3px 11px;font-size:13px}
+.chip span{cursor:pointer}
+.chip-x{background:none;border:none;padding:0 7px;color:var(--muted)}
+.chip-x:hover{color:var(--danger)}
+button.chip.add{padding:3px 11px;border-style:dashed;color:var(--muted);background:none}
+.vtab{display:inline-flex;gap:7px;align-items:center}
+.vtab small{color:var(--muted)}
+.vtab.active{border-color:var(--accent);background:#2b2418}
+label.vtab{border:1px dashed var(--line);border-radius:7px;padding:6px 11px;color:var(--accent2);cursor:pointer}
+label.vtab:hover{border-color:var(--accent2)}
+.player{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 14px 10px;margin:8px 0}
+.wave-wrap{position:relative;height:96px;cursor:pointer;margin-top:6px}
+#wave{width:100%;height:100%;display:block}
+#markers{position:absolute;inset:0;pointer-events:none}
+.marker{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;padding:0;border:none;border-radius:0;background:var(--accent2);pointer-events:auto;opacity:.9;cursor:pointer}
+.marker::before{content:'';position:absolute;top:-6px;left:-4px;width:10px;height:10px;border-radius:50%;background:inherit}
+.marker.t-note{background:var(--note)}
+.marker.st-done{background:var(--ok);opacity:.45}
+.marker:hover{width:3px;opacity:1}
+.wave-msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);pointer-events:none;font-size:12px}
+.controls{display:flex;align-items:center;gap:12px;margin-top:10px}
+button.play{width:38px;height:38px;border-radius:50%;padding:0;background:var(--accent);border:none;color:#1a1205;font-size:14px}
+.time-label{font-variant-numeric:tabular-nums}
+.dropzone{border:2px dashed var(--line);border-radius:12px;padding:44px;text-align:center;color:var(--muted);margin:8px 0}
+.dropzone label{color:var(--accent2);cursor:pointer}
+#songView.dragging .player,#songView.dragging .dropzone{border-color:var(--accent);background:#2b2418}
+.version-meta{display:flex;gap:12px;align-items:center;margin:8px 0 22px}
+.vlabel{flex:1}
+
+/* Annotations */
+.annot-form{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:22px}
+.form-row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.check-label{display:flex;gap:6px;align-items:center;color:var(--muted);cursor:pointer;font-variant-numeric:tabular-nums}
+.annot-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:none;border-radius:0;background:none}
+.seg button.active{background:var(--panel2)}
+.annot{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--panel);margin-bottom:6px;transition:box-shadow .3s}
+.annot .body{flex:1;min-width:0}
+.annot .meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:3px}
+.annot .text{overflow-wrap:anywhere}
+button.check{width:20px;height:20px;border-radius:50%;padding:0;flex:none;margin-top:1px;font-size:12px;line-height:18px;color:#0e2a18;font-weight:700}
+.st-done button.check{background:var(--ok);border-color:var(--ok)}
+.st-done .text{color:var(--muted);text-decoration:line-through}
+.st-carried{opacity:.55}
+button.time{padding:1px 7px;font-size:12px;border-radius:5px;color:var(--accent2);font-variant-numeric:tabular-nums}
+.type{font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:4px;font-weight:600}
+.type.t-task{color:var(--accent2);background:#1c2935}
+.type.t-note{color:var(--note);background:#2a2238}
+.tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.tag.ok{color:var(--ok)}
+.row-actions{display:flex;opacity:0;transition:opacity .15s}
+.annot:hover .row-actions{opacity:1}
+.annot.flash{box-shadow:0 0 0 2px var(--accent)}
+.annot.editing{border-color:var(--accent)}
+.empty-box{border:1px dashed var(--line);border-radius:10px;padding:24px;text-align:center;color:var(--muted);margin-top:10px}
+
+/* Album */
+.songs-table{width:100%;border-collapse:collapse;margin-top:10px}
+.songs-table th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.songs-table td{padding:9px 8px;border-bottom:1px solid var(--line)}
+.songs-table tbody tr{cursor:pointer}
+.songs-table tbody tr:hover{background:var(--panel)}
+
+/* Dialog */
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:22px;max-width:580px;width:92vw}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.carry-list{max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:4px;margin:14px 0}
+.carry-item{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:8px 10px;border-radius:8px;background:var(--bg);cursor:pointer}
+.carry-item input{grid-row:span 2;margin-top:3px}
+.dialog-actions{display:flex;justify-content:flex-end;gap:8px}
+</style>
+</head>
+<body>
+
+<div id="start" class="start">
+  <div class="start-card">
+    <h1>Musikproduktion</h1>
+    <p>Alben, Songs, Versionen und Anmerkungen, gespeichert in einem Ordner auf deinem Rechner.</p>
+    <div id="startActions"></div>
+    <p class="muted small">Die App legt im gewählten Ordner <code>data.json</code>, die Audiodateien (<code>audio/</code>) und tägliche Sicherungen (<code>backups/</code>) an. Liegt der Ordner in iCloud Drive oder Dropbox, hast du automatisch ein Backup.</p>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <aside>
+    <div class="brand">Musikproduktion<span id="saveState"></span></div>
+    <div class="folder">Ordner: <span id="folderName"></span></div>
+    <nav id="tree"></nav>
+    <div class="side-foot">
+      <button class="primary" data-action="add-album">+ Album</button>
+      <button class="link small" data-action="edit-default-tracks">Standard-Spuren bearbeiten</button>
+      <button class="link small" data-action="change-folder">Ordner wechseln</button>
+    </div>
+  </aside>
+
+  <main>
+    <section id="emptyView" class="view">
+      <div class="empty-box">Wähle links ein Album oder einen Song, oder lege ein neues Album an.</div>
+    </section>
+
+    <section id="albumView" class="view" hidden></section>
+
+    <section id="songView" class="view" hidden>
+      <div id="songHeader"></div>
+      <div id="versionBar" class="version-bar"></div>
+
+      <div id="dropzone" class="dropzone">
+        Noch keine Version. MP3 hierher ziehen oder
+        <label>Datei auswählen<input type="file" accept="audio/*,.mp3,.wav,.m4a" hidden data-upload></label>
+      </div>
+
+      <div id="player" class="player">
+        <div id="waveWrap" class="wave-wrap">
+          <canvas id="wave"></canvas>
+          <div id="markers"></div>
+          <div id="waveMsg" class="wave-msg"></div>
+        </div>
+        <div class="controls">
+          <button id="playBtn" class="play" data-action="play" title="Play/Pause (Leertaste)">▶</button>
+          <span id="timeLabel" class="time-label">0:00 / 0:00</span>
+          <span class="grow"></span>
+          <span class="muted small">Leertaste = Play/Pause · ←/→ = 5 s · N = Anmerkung an aktueller Stelle</span>
+        </div>
+      </div>
+      <div id="versionMeta" class="version-meta"></div>
+
+      <div id="annotSection">
+        <form id="annotForm" class="annot-form" autocomplete="off">
+          <textarea id="fText" rows="2" placeholder="Neue Anmerkung … z.B. „2. Stimme im Refrain leiser“"></textarea>
+          <div class="form-row">
+            <select id="fTrack" title="Spur"></select>
+            <select id="fType" title="Art">
+              <option value="task">Task</option>
+              <option value="note">Notiz</option>
+            </select>
+            <label class="check-label"><input type="checkbox" id="fAtTime"> <span id="fTimeLabel">an Stelle 0:00</span></label>
+            <span class="grow"></span>
+            <span class="muted small">⌘↵ speichert</span>
+            <button class="primary" type="submit">Hinzufügen</button>
+          </div>
+        </form>
+        <div id="annotFilter" class="annot-head"></div>
+        <div id="annotList"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<audio id="audio" preload="auto"></audio>
+
+<dialog id="carryDialog">
+  <form method="dialog">
+    <h2>Offene Punkte übernehmen?</h2>
+    <p class="muted" id="carryIntro"></p>
+    <div id="carryList" class="carry-list"></div>
+    <div class="dialog-actions">
+      <button value="none">Nichts übernehmen</button>
+      <button value="ok" class="primary">Ausgewählte übernehmen</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+'use strict';
+
+const DEFAULT_TRACKS = ['Voice 1', 'Voice 2', 'Gitarre 1', 'Gitarre 2', 'Bass', 'Drums'];
+const $ = (s, r = document) => r.querySelector(s);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const now = () => new Date().toISOString();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const round1 = t => Math.round(t * 10) / 10;
+
+function fmt(t) {
+  if (t == null || !isFinite(t)) return '0:00';
+  t = Math.max(0, t);
+  return Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+}
+function fmtDate(iso) {
+  return new Date(iso).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: '2-digit' });
+}
+// returns seconds, null (empty) or undefined (invalid)
+function parseTime(str) {
+  str = String(str || '').trim();
+  if (!str) return null;
+  const m = str.match(/^(\d+):(\d{1,2}(?:[.,]\d+)?)$/);
+  if (m) return +m[1] * 60 + parseFloat(m[2].replace(',', '.'));
+  const n = Number(str.replace(',', '.'));
+  return isFinite(n) && n >= 0 ? n : undefined;
+}
+
+/* ---------- IndexedDB: remember the folder handle ---------- */
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('musikproduktion', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function kvGet(k) {
+  const db = await idb();
+  return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+}
+async function kvSet(k, v) {
+  const db = await idb();
+  return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); });
+}
+
+/* ---------- State ---------- */
+let dir = null, data = null;
+const ui = { albumId: null, songId: null, versionId: null, filter: 'open', editing: null, expanded: new Set() };
+
+function saveUi() {
+  localStorage.setItem('mp-ui', JSON.stringify({ albumId: ui.albumId, songId: ui.songId, versionId: ui.versionId, filter: ui.filter, expanded: [...ui.expanded] }));
+}
+function loadUi() {
+  try {
+    const u = JSON.parse(localStorage.getItem('mp-ui') || '{}');
+    Object.assign(ui, u, { expanded: new Set(u.expanded || []), editing: null });
+  } catch { /* ignore */ }
+}
+
+const getAlbum = id => data.albums.find(a => a.id === id);
+const getSong = id => data.songs.find(s => s.id === id);
+const getVersion = id => data.versions.find(v => v.id === id);
+const getAnnot = id => data.annotations.find(a => a.id === id);
+const songsOf = albumId => data.songs.filter(s => s.albumId === albumId).sort((a, b) => a.position - b.position);
+const versionsOf = songId => data.versions.filter(v => v.songId === songId).sort((a, b) => a.number - b.number);
+const annotsOf = versionId => data.annotations.filter(a => a.versionId === versionId);
+const latestVersion = songId => versionsOf(songId).at(-1);
+const openCount = versionId => annotsOf(versionId).filter(a => a.status === 'open').length;
+const curSong = () => (ui.songId && getSong(ui.songId)) || null;
+function curVersion() {
+  const s = curSong();
+  if (!s) return null;
+  const v = getVersion(ui.versionId);
+  return (v && v.songId === s.id) ? v : (latestVersion(s.id) || null);
+}
+// follow the carry-over chain back to where an annotation was first written
+function rootOf(a) {
+  let cur = a, guard = 0;
+  while (cur.carriedFromId && guard++ < 200) {
+    const p = getAnnot(cur.carriedFromId);
+    if (!p) break;
+    cur = p;
+  }
+  return cur;
+}
+
+/* ---------- File system ---------- */
+async function dirFor(path, create) {
+  const parts = path.split('/');
+  const name = parts.pop();
+  let d = dir;
+  for (const p of parts) d = await d.getDirectoryHandle(p, { create });
+  return [d, name];
+}
+async function writeFile(path, content) {
+  const [d, name] = await dirFor(path, true);
+  const fh = await d.getFileHandle(name, { create: true });
+  const w = await fh.createWritable();
+  await w.write(content);
+  await w.close();
+}
+async function readFile(path) {
+  const [d, name] = await dirFor(path, false);
+  return (await d.getFileHandle(name)).getFile();
+}
+async function removeFile(path) {
+  try { const [d, name] = await dirFor(path, false); await d.removeEntry(name); }
+  catch (e) { console.warn('Konnte Datei nicht löschen', path, e); }
+}
+
+/* ---------- Saving ---------- */
+let saveTimer = null, saveChain = Promise.resolve();
+function setSaveState(text, err) {
+  const el = $('#saveState');
+  el.textContent = text;
+  el.classList.toggle('err', !!err);
+}
+function save() {
+  setSaveState('speichert …');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, 300);
+}
+function flush() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  saveChain = saveChain.then(async () => {
+    try {
+      data.updatedAt = now();
+      await writeFile('data.json', JSON.stringify(data, null, 2));
+      setSaveState('gespeichert');
+    } catch (e) {
+      console.error(e);
+      setSaveState('Fehler beim Speichern!', true);
+      alert('Speichern fehlgeschlagen: ' + e.message);
+    }
+  });
+  return saveChain;
+}
+function commit() { save(); render(); saveUi(); }
+
+function normalize(d) {
+  d = d || {};
+  return {
+    ...d,
+    schema: 1,
+    defaultTracks: d.defaultTracks || [...DEFAULT_TRACKS],
+    albums: d.albums || [],
+    songs: d.songs || [],
+    versions: d.versions || [],
+    annotations: d.annotations || [],
+    createdAt: d.createdAt || now(),
+  };
+}
+
+async function openDir(h) {
+  dir = h;
+  let raw = null;
+  try {
+    raw = JSON.parse(await (await readFile('data.json')).text());
+  } catch (e) {
+    if (e.name !== 'NotFoundError') { alert('data.json konnte nicht gelesen werden: ' + e.message); dir = null; return; }
+  }
+  data = normalize(raw);
+  if (!raw) await flush(); else await dailyBackup();
+  loadUi();
+  $('#start').hidden = true;
+  $('#app').hidden = false;
+  render();
+}
+async function dailyBackup() {
+  if (!data.albums.length) return;
+  const path = `backups/data-${new Date().toISOString().slice(0, 10)}.json`;
+  try { await readFile(path); return; } catch { /* not yet there */ }
+  try { await writeFile(path, JSON.stringify(data, null, 2)); } catch (e) { console.warn('Backup fehlgeschlagen', e); }
+}
+
+async function initStart() {
+  const box = $('#startActions');
+  if (!('showDirectoryPicker' in window)) {
+    box.innerHTML = '<p class="warn">Dieser Browser erlaubt keinen direkten Ordnerzugriff. Bitte Chrome, Edge, Brave oder Arc verwenden (Safari und Firefox gehen nicht).</p>';
+    return;
+  }
+  let h = null;
+  try { h = await kvGet('dir'); } catch { /* ignore */ }
+  box.innerHTML =
+    (h ? `<button class="primary" data-action="resume-folder">Weiter mit „${esc(h.name)}“</button>` : '') +
+    `<button class="${h ? '' : 'primary'}" data-action="pick-folder">${h ? 'Anderen Ordner wählen' : 'Projektordner wählen'}</button>`;
+}
+
+/* ---------- Rendering ---------- */
+function render() {
+  renderTree();
+  renderMain();
+}
+
+function renderTree() {
+  $('#folderName').textContent = dir?.name || '';
+  $('#tree').innerHTML = data.albums.length ? data.albums.map(a => {
+    const open = ui.expanded.has(a.id);
+    const songs = songsOf(a.id);
+    return `<div class="album">
+      <div class="album-row ${ui.albumId === a.id && !ui.songId ? 'active' : ''}" data-action="select-album" data-id="${a.id}">
+        <span class="caret">${open ? '▾' : '▸'}</span><span class="grow">${esc(a.title)}</span>${a.year ? `<span class="muted small">${esc(a.year)}</span>` : ''}
+      </div>
+      ${open ? `<div class="songs">
+        ${songs.map(s => {
+          const v = latestVersion(s.id);
+          const n = v ? openCount(v.id) : 0;
+          return `<div class="song-row ${ui.songId === s.id ? 'active' : ''}" data-action="select-song" data-id="${s.id}"><span class="grow">${esc(s.title)}</span>${n ? `<span class="badge" title="offen in v${v.number}">${n}</span>` : ''}</div>`;
+        }).join('')}
+        <button class="link" data-action="add-song" data-id="${a.id}">+ Song</button>
+      </div>` : ''}
+    </div>`;
+  }).join('') : '<p class="muted small pad">Noch keine Alben.</p>';
+}
+
+function renderMain() {
+  const s = curSong();
+  const a = ui.albumId ? getAlbum(ui.albumId) : null;
+  $('#emptyView').hidden = !!(s || a);
+  $('#albumView').hidden = !(a && !s);
+  $('#songView').hidden = !s;
+  if (s) renderSong(s);
+  else {
+    loadAudio(null);
+    if (a) renderAlbum(a);
+  }
+}
+
+function renderAlbum(a) {
+  const songs = songsOf(a.id);
+  $('#albumView').innerHTML = `
+    <div class="page-head">
+      <div><div class="crumb">Album${a.year ? ' · ' + esc(a.year) : ''}</div><h1>${esc(a.title)}</h1></div>
+      <div class="head-actions">
+        <button class="primary" data-action="add-song" data-id="${a.id}">+ Song</button>
+        <button data-action="rename-album">Bearbeiten</button>
+        <button class="danger-text" data-action="delete-album">Löschen</button>
+      </div>
+    </div>
+    ${songs.length ? `<table class="songs-table">
+      <thead><tr><th>#</th><th>Song</th><th>Versionen</th><th>Letzte Version</th><th>Offen</th><th></th></tr></thead>
+      <tbody>${songs.map((s, i) => {
+        const vs = versionsOf(s.id);
+        const v = vs.at(-1);
+        const n = v ? openCount(v.id) : 0;
+        return `<tr data-action="select-song" data-id="${s.id}">
+          <td class="muted">${i + 1}</td>
+          <td><strong>${esc(s.title)}</strong></td>
+          <td>${vs.length}</td>
+          <td>${v ? `v${v.number} · ${fmtDate(v.createdAt)}` : '<span class="muted">–</span>'}</td>
+          <td>${n ? `<span class="badge">${n}</span>` : '<span class="muted">–</span>'}</td>
+          <td class="nowrap">
+            <button class="icon" data-action="move-song" data-id="${s.id}" data-dir="-1" ${i === 0 ? 'disabled' : ''} title="nach oben">↑</button>
+            <button class="icon" data-action="move-song" data-id="${s.id}" data-dir="1" ${i === songs.length - 1 ? 'disabled' : ''} title="nach unten">↓</button>
+          </td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>` : `<div class="empty-box">Noch keine Songs. <button class="link" data-action="add-song" data-id="${a.id}">Ersten Song anlegen</button></div>`}`;
+}
+
+function renderSong(s) {
+  const a = getAlbum(s.albumId);
+  const vs = versionsOf(s.id);
+  const v = curVersion();
+  ui.versionId = v?.id || null;
+
+  $('#songHeader').innerHTML = `
+    <div class="page-head">
+      <div><div class="crumb"><button class="link small" data-action="select-album" data-id="${a.id}">${esc(a.title)}</button></div><h1>${esc(s.title)}</h1></div>
+      <div class="head-actions">
+        <button data-action="rename-song">Umbenennen</button>
+        <button class="danger-text" data-action="delete-song">Löschen</button>
+      </div>
+    </div>
+    <div class="tracks">
+      <span class="label">Spuren</span>
+      ${s.tracks.map(t => `<span class="chip"><span data-action="rename-track" data-id="${t.id}" title="Klicken zum Umbenennen">${esc(t.name)}</span><button class="chip-x" data-action="delete-track" data-id="${t.id}" title="Spur entfernen">×</button></span>`).join('')}
+      <button class="chip add" data-action="add-track">+ Spur</button>
+    </div>`;
+
+  $('#versionBar').innerHTML = vs.length
+    ? `<span class="label">Versionen</span>` + vs.map(x => {
+        const n = openCount(x.id);
+        return `<button class="vtab ${x.id === v?.id ? 'active' : ''}" data-action="select-version" data-id="${x.id}" title="${esc(x.label || x.originalName || '')}"><strong>v${x.number}</strong><small>${fmtDate(x.createdAt)}</small>${n ? `<span class="badge">${n}</span>` : ''}</button>`;
+      }).join('') + `<label class="vtab" title="Neue Version hochladen">+ Neue Version<input type="file" accept="audio/*,.mp3,.wav,.m4a" hidden data-upload></label>`
+    : '';
+
+  $('#dropzone').hidden = vs.length > 0;
+  $('#player').hidden = !vs.length;
+  $('#annotSection').hidden = !v;
+
+  $('#versionMeta').innerHTML = v ? `
+    <input class="vlabel" data-vlabel value="${esc(v.label || '')}" placeholder="Beschreibung zu v${v.number} (z.B. Mix 2, neuer Bass)">
+    <span class="muted small" title="${esc(v.path)}">${esc(v.originalName || '')} · ${new Date(v.createdAt).toLocaleString('de-AT', { dateStyle: 'short', timeStyle: 'short' })}</span>
+    <button class="link small danger-text" data-action="delete-version">Version löschen</button>` : '';
+
+  if (v) {
+    const sel = $('#fTrack');
+    const prev = sel.value;
+    sel.innerHTML = `<option value="">Ganzer Song</option>` + s.tracks.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
+    if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+    renderAnnots(s, v);
+  }
+  loadAudio(v);
+  renderMarkers();
+}
+
+function renderAnnots(s, v) {
+  const all = annotsOf(v.id);
+  const counts = {
+    open: all.filter(a => a.status === 'open').length,
+    done: all.filter(a => a.status === 'done').length,
+    all: all.length,
+  };
+  $('#annotFilter').innerHTML = `<h2>Anmerkungen zu v${v.number}</h2>
+    <div class="seg">${[['open', 'Offen'], ['done', 'Erledigt'], ['all', 'Alle']].map(([f, l]) =>
+      `<button class="${ui.filter === f ? 'active' : ''}" data-action="set-filter" data-f="${f}">${l} <span class="muted">${counts[f]}</span></button>`).join('')}</div>`;
+
+  const shown = all.filter(a => ui.filter === 'all' || a.status === ui.filter);
+  const sortFn = (x, y) => (x.time ?? -1) - (y.time ?? -1) || x.createdAt.localeCompare(y.createdAt);
+  const known = new Set(s.tracks.map(t => t.id));
+  const groups = [{ id: null, name: 'Ganzer Song' }, ...s.tracks];
+  let html = '';
+  for (const g of groups) {
+    const items = shown.filter(a => (a.trackId || null) === g.id).sort(sortFn);
+    if (items.length) html += `<h3>${esc(g.name)} · ${items.length}</h3>${items.map(annotRow).join('')}`;
+  }
+  const orphans = shown.filter(a => a.trackId && !known.has(a.trackId)).sort(sortFn);
+  if (orphans.length) html += `<h3>Ohne Spur · ${orphans.length}</h3>${orphans.map(annotRow).join('')}`;
+
+  $('#annotList').innerHTML = html || `<div class="empty-box">${
+    ui.filter === 'open' ? 'Keine offenen Anmerkungen für diese Version.' : ui.filter === 'done' ? 'Noch nichts erledigt.' : 'Noch keine Anmerkungen.'}</div>`;
+}
+
+function annotRow(a) {
+  if (ui.editing === a.id) return editRow(a);
+  const root = rootOf(a);
+  const rv = root !== a ? getVersion(root.versionId) : null;
+  const tags = [];
+  if (rv) tags.push(`<span class="tag" title="Erstmals notiert in v${rv.number} am ${fmtDate(root.createdAt)}">seit v${rv.number}</span>`);
+  if (a.status === 'carried') tags.push(`<span class="tag">→ übernommen in v${getVersion(a.carriedToVersionId)?.number ?? '?'}</span>`);
+  if (a.status === 'done' && a.doneAt) tags.push(`<span class="tag ok">erledigt ${fmtDate(a.doneAt)}</span>`);
+  return `<div class="annot st-${a.status}" id="a-${a.id}">
+    <button class="check" data-action="toggle-status" data-id="${a.id}" ${a.status === 'carried' ? 'disabled' : ''} title="${a.status === 'done' ? 'Wieder öffnen' : 'Als erledigt markieren'}">${a.status === 'done' ? '✓' : ''}</button>
+    <div class="body">
+      <div class="meta">
+        ${a.time != null ? `<button class="time" data-action="seek" data-time="${a.time}" title="Ab hier abspielen">▶ ${fmt(a.time)}</button>` : ''}
+        <span class="type t-${a.type}">${a.type === 'task' ? 'Task' : 'Notiz'}</span>
+        ${tags.join('')}
+      </div>
+      <div class="text">${esc(a.text).replace(/\n/g, '<br>')}</div>
+    </div>
+    <div class="row-actions">
+      <button class="icon" data-action="edit-annot" data-id="${a.id}" title="Bearbeiten">✎</button>
+      <button class="icon" data-action="delete-annot" data-id="${a.id}" title="Löschen">✕</button>
+    </div>
+  </div>`;
+}
+
+function editRow(a) {
+  const s = curSong();
+  return `<div class="annot editing" id="a-${a.id}" data-id="${a.id}">
+    <div class="body">
+      <textarea class="e-text" rows="2">${esc(a.text)}</textarea>
+      <div class="form-row">
+        <select class="e-track"><option value="">Ganzer Song</option>${s.tracks.map(t => `<option value="${t.id}" ${t.id === a.trackId ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
+        <select class="e-type"><option value="task" ${a.type === 'task' ? 'selected' : ''}>Task</option><option value="note" ${a.type === 'note' ? 'selected' : ''}>Notiz</option></select>
+        <input class="e-time" placeholder="m:ss" size="6" value="${a.time != null ? fmt(a.time) : ''}" title="Zeitpunkt (leer = keiner)">
+        <button type="button" data-action="edit-time-now">aktuelle Stelle</button>
+        <span class="grow"></span>
+        <button type="button" data-action="cancel-edit">Abbrechen</button>
+        <button type="button" class="primary" data-action="save-annot">Speichern</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderMarkers() {
+  const box = $('#markers');
+  const v = curVersion();
+  const d = audio.duration;
+  if (!v || !isFinite(d) || !d || loadedVersionId !== v.id) { box.innerHTML = ''; return; }
+  box.innerHTML = annotsOf(v.id)
+    .filter(a => a.time != null && a.status !== 'carried')
+    .map(a => `<button class="marker st-${a.status} t-${a.type}" style="left:${Math.min(100, a.time / d * 100)}%" data-action="marker" data-id="${a.id}" title="${fmt(a.time)} – ${esc(a.text)}"></button>`)
+    .join('');
+}
+
+/* ---------- Audio & waveform ---------- */
+const audio = $('#audio');
+let loadedVersionId = null, objUrl = null, peaks = null, actx = null, capturedTime = null;
+const peakCache = new Map();
+
+function waveMsg(t) { $('#waveMsg').textContent = t || ''; }
+
+async function loadAudio(v) {
+  if (!v) {
+    if (loadedVersionId) {
+      loadedVersionId = null;
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      peaks = null;
+    }
+    return;
+  }
+  if (loadedVersionId === v.id) return;
+  loadedVersionId = v.id;
+  audio.pause();
+  peaks = peakCache.get(v.id) || null;
+  waveMsg('');
+  drawWave();
+  let file;
+  try { file = await readFile(v.path); }
+  catch { if (loadedVersionId === v.id) waveMsg('Audiodatei nicht gefunden: ' + v.path); return; }
+  if (loadedVersionId !== v.id) return;
+  if (objUrl) URL.revokeObjectURL(objUrl);
+  objUrl = URL.createObjectURL(file);
+  audio.src = objUrl;
+  if (peaks) return;
+  waveMsg('Wellenform wird berechnet …');
+  try {
+    actx ||= new AudioContext();
+    const buf = await actx.decodeAudioData(await file.arrayBuffer());
+    const p = computePeaks(buf, 3000);
+    peakCache.set(v.id, p);
+    if (loadedVersionId === v.id) { peaks = p; waveMsg(''); drawWave(); }
+  } catch (e) {
+    console.warn(e);
+    if (loadedVersionId === v.id) waveMsg('');
+  }
+}
+
+function computePeaks(buf, n) {
+  const chans = [];
+  for (let c = 0; c < buf.numberOfChannels; c++) chans.push(buf.getChannelData(c));
+  const len = buf.length;
+  const step = Math.max(1, Math.floor(len / n));
+  const out = new Float32Array(Math.ceil(len / step));
+  let gmax = 0;
+  for (let i = 0; i < out.length; i++) {
+    const st = i * step, en = Math.min(len, st + step);
+    let m = 0;
+    for (const ch of chans) for (let j = st; j < en; j++) { const x = Math.abs(ch[j]); if (x > m) m = x; }
+    out[i] = m;
+    if (m > gmax) gmax = m;
+  }
+  if (gmax > 0) for (let i = 0; i < out.length; i++) out[i] /= gmax;
+  return out;
+}
+
+function drawWave() {
+  const c = $('#wave'), wrap = $('#waveWrap');
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  if (!W) return;
+  const dpr = window.devicePixelRatio || 1;
+  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const d = audio.duration;
+  const px = isFinite(d) && d ? audio.currentTime / d * W : 0;
+  const mid = H / 2;
+  if (!peaks) {
+    ctx.fillStyle = '#3a3f48'; ctx.fillRect(0, mid - 1, W, 2);
+    ctx.fillStyle = '#f0a33a'; ctx.fillRect(0, mid - 1, px, 2);
+  } else {
+    const bw = 2, gap = 1, n = Math.floor(W / (bw + gap));
+    for (let i = 0; i < n; i++) {
+      const s0 = Math.floor(i / n * peaks.length);
+      const s1 = Math.max(s0 + 1, Math.floor((i + 1) / n * peaks.length));
+      let m = 0;
+      for (let j = s0; j < s1; j++) if (peaks[j] > m) m = peaks[j];
+      const h = Math.max(1, m * (H - 10));
+      const x = i * (bw + gap);
+      ctx.fillStyle = x < px ? '#f0a33a' : '#4a505b';
+      ctx.fillRect(x, mid - h / 2, bw, h);
+    }
+  }
+  if (isFinite(d) && d) { ctx.fillStyle = '#ffffff'; ctx.fillRect(px, 0, 1, H); }
+}
+
+function updateTime() {
+  $('#timeLabel').textContent = `${fmt(audio.currentTime)} / ${fmt(audio.duration)}`;
+  $('#fTimeLabel').textContent = `an Stelle ${fmt(capturedTime ?? audio.currentTime)}`;
+}
+function togglePlay() {
+  if (!audio.src) return;
+  audio.paused ? audio.play() : audio.pause();
+}
+function seekTo(t, play) {
+  if (!isFinite(audio.duration)) return;
+  audio.currentTime = Math.max(0, Math.min(audio.duration, t));
+  drawWave(); updateTime();
+  if (play) audio.play();
+}
+function tick() {
+  drawWave(); updateTime();
+  if (!audio.paused) requestAnimationFrame(tick);
+}
+audio.addEventListener('loadedmetadata', () => { renderMarkers(); updateTime(); drawWave(); });
+audio.addEventListener('play', () => { $('#playBtn').textContent = '❚❚'; tick(); });
+audio.addEventListener('pause', () => { $('#playBtn').textContent = '▶'; drawWave(); updateTime(); });
+audio.addEventListener('seeked', () => { drawWave(); updateTime(); });
+new ResizeObserver(drawWave).observe($('#waveWrap'));
+
+$('#waveWrap').addEventListener('click', e => {
+  if (e.target.closest('.marker') || !isFinite(audio.duration)) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  seekTo((e.clientX - r.left) / r.width * audio.duration);
+});
+
+/* ---------- Versions ---------- */
+async function addVersionFile(file) {
+  if (!file) return;
+  if (!file.type.startsWith('audio/') && !/\.(mp3|wav|m4a|aac|ogg|flac|aiff?)$/i.test(file.name)) {
+    alert('Bitte eine Audiodatei (z.B. MP3) wählen.');
+    return;
+  }
+  const s = curSong();
+  if (!s) return;
+  const prev = latestVersion(s.id);
+  const number = (prev?.number || 0) + 1;
+  const ext = (file.name.match(/\.([a-z0-9]+)$/i)?.[1] || 'mp3').toLowerCase();
+  const path = `audio/${s.id}/v${number}.${ext}`;
+  setSaveState('kopiert Audio …');
+  try { await writeFile(path, file); }
+  catch (e) { setSaveState('Fehler', true); alert('Datei konnte nicht gespeichert werden: ' + e.message); return; }
+
+  const v = { id: uid(), songId: s.id, number, path, originalName: file.name, label: '', createdAt: now() };
+  data.versions.push(v);
+
+  if (prev) {
+    const open = annotsOf(prev.id).filter(a => a.status === 'open');
+    if (open.length) {
+      const ids = await carryDialog(open, prev, v);
+      for (const a of open) {
+        if (!ids.has(a.id)) continue;
+        data.annotations.push({ ...a, id: uid(), versionId: v.id, carriedFromId: a.id, status: 'open', createdAt: now() });
+        a.status = 'carried';
+        a.carriedToVersionId = v.id;
+      }
+    }
+  }
+  ui.versionId = v.id;
+  ui.filter = 'open';
+  commit();
+}
+
+function carryDialog(items, prev, next) {
+  return new Promise(res => {
+    const dlg = $('#carryDialog');
+    const s = curSong();
+    const trackName = id => id ? (s.tracks.find(t => t.id === id)?.name || '?') : 'Ganzer Song';
+    $('#carryIntro').textContent = `v${prev.number} hat ${items.length} offene Anmerkung(en). Welche sollen in v${next.number} weitergeführt werden? Nicht übernommene bleiben bei v${prev.number} offen.`;
+    $('#carryList').innerHTML = items.map(a => `<label class="carry-item">
+      <input type="checkbox" value="${a.id}" checked>
+      <span class="muted small">${esc(trackName(a.trackId))}${a.time != null ? ' · ' + fmt(a.time) : ''} · ${a.type === 'task' ? 'Task' : 'Notiz'}</span>
+      <span>${esc(a.text)}</span></label>`).join('');
+    dlg.returnValue = '';
+    dlg.addEventListener('close', () => {
+      res(dlg.returnValue === 'ok'
+        ? new Set([...$('#carryList').querySelectorAll('input:checked')].map(i => i.value))
+        : new Set());
+    }, { once: true });
+    dlg.showModal();
+  });
+}
+
+async function deleteSongData(s) {
+  const vids = new Set(versionsOf(s.id).map(v => v.id));
+  data.annotations = data.annotations.filter(a => !vids.has(a.versionId));
+  data.versions = data.versions.filter(v => v.songId !== s.id);
+  data.songs = data.songs.filter(x => x !== s);
+  vids.forEach(id => peakCache.delete(id));
+  try { await (await dir.getDirectoryHandle('audio')).removeEntry(s.id, { recursive: true }); } catch { /* none */ }
+}
+
+/* ---------- Actions ---------- */
+const actions = {
+  async 'pick-folder'() {
+    let h;
+    try { h = await showDirectoryPicker({ id: 'musikproduktion', mode: 'readwrite' }); }
+    catch (e) { if (e.name !== 'AbortError') alert(e.message); return; }
+    await kvSet('dir', h);
+    await openDir(h);
+  },
+  async 'resume-folder'() {
+    const h = await kvGet('dir');
+    if (!h) return;
+    let p = await h.queryPermission({ mode: 'readwrite' });
+    if (p !== 'granted') p = await h.requestPermission({ mode: 'readwrite' });
+    if (p === 'granted') await openDir(h);
+  },
+  async 'change-folder'() {
+    if (saveTimer) await flush();
+    location.reload();
+  },
+  'edit-default-tracks'() {
+    const r = prompt('Standard-Spuren für neue Songs (kommagetrennt):', data.defaultTracks.join(', '));
+    if (r === null) return;
+    const list = r.split(',').map(x => x.trim()).filter(Boolean);
+    if (list.length) { data.defaultTracks = list; save(); }
+  },
+
+  'add-album'() {
+    const title = prompt('Titel des Albums:');
+    if (!title?.trim()) return;
+    const year = prompt('Jahr (optional):', String(new Date().getFullYear()));
+    const a = { id: uid(), title: title.trim(), year: (year || '').trim(), createdAt: now() };
+    data.albums.push(a);
+    ui.albumId = a.id; ui.songId = null;
+    ui.expanded.add(a.id);
+    commit();
+  },
+  'select-album'(el) {
+    const id = el.dataset.id;
+    if (ui.albumId === id && !ui.songId && ui.expanded.has(id)) ui.expanded.delete(id);
+    else ui.expanded.add(id);
+    ui.albumId = id; ui.songId = null; ui.editing = null;
+    render(); saveUi();
+  },
+  'rename-album'() {
+    const a = getAlbum(ui.albumId);
+    const t = prompt('Titel des Albums:', a.title);
+    if (!t?.trim()) return;
+    a.title = t.trim();
+    const y = prompt('Jahr:', a.year || '');
+    if (y !== null) a.year = y.trim();
+    commit();
+  },
+  async 'delete-album'() {
+    const a = getAlbum(ui.albumId);
+    const songs = songsOf(a.id);
+    if (!confirm(`Album „${a.title}“ mit ${songs.length} Song(s) inklusive aller Versionen, Audiodateien und Anmerkungen löschen?`)) return;
+    for (const s of songs) await deleteSongData(s);
+    data.albums = data.albums.filter(x => x !== a);
+    ui.albumId = null; ui.songId = null;
+    commit();
+  },
+
+  'add-song'(el) {
+    const albumId = el.dataset.id || ui.albumId;
+    const title = prompt('Titel des Songs:');
+    if (!title?.trim()) return;
+    const pos = Math.max(0, ...songsOf(albumId).map(s => s.position)) + 1;
+    const s = { id: uid(), albumId, title: title.trim(), position: pos, tracks: data.defaultTracks.map(name => ({ id: uid(), name })), createdAt: now() };
+    data.songs.push(s);
+    ui.albumId = albumId; ui.songId = s.id; ui.versionId = null;
+    ui.expanded.add(albumId);
+    commit();
+  },
+  'select-song'(el) {
+    const s = getSong(el.dataset.id);
+    ui.songId = s.id; ui.albumId = s.albumId; ui.versionId = null; ui.editing = null;
+    ui.expanded.add(s.albumId);
+    render(); saveUi();
+  },
+  'rename-song'() {
+    const s = curSong();
+    const t = prompt('Titel des Songs:', s.title);
+    if (!t?.trim()) return;
+    s.title = t.trim();
+    commit();
+  },
+  async 'delete-song'() {
+    const s = curSong();
+    const n = versionsOf(s.id).length;
+    if (!confirm(`Song „${s.title}“ mit ${n} Version(en), Audiodateien und allen Anmerkungen löschen?`)) return;
+    await deleteSongData(s);
+    ui.songId = null;
+    commit();
+  },
+  'move-song'(el) {
+    const s = getSong(el.dataset.id);
+    const list = songsOf(s.albumId);
+    const other = list[list.indexOf(s) + Number(el.dataset.dir)];
+    if (!other) return;
+    [s.position, other.position] = [other.position, s.position];
+    commit();
+  },
+
+  'add-track'() {
+    const s = curSong();
+    const n = prompt('Name der Spur (z.B. Keys, Percussion, Backing Vocals):');
+    if (!n?.trim()) return;
+    s.tracks.push({ id: uid(), name: n.trim() });
+    commit();
+  },
+  'rename-track'(el) {
+    const t = curSong().tracks.find(x => x.id === el.dataset.id);
+    const n = prompt('Name der Spur:', t.name);
+    if (!n?.trim()) return;
+    t.name = n.trim();
+    commit();
+  },
+  'delete-track'(el) {
+    const s = curSong();
+    const t = s.tracks.find(x => x.id === el.dataset.id);
+    const vids = new Set(versionsOf(s.id).map(v => v.id));
+    const affected = data.annotations.filter(a => vids.has(a.versionId) && a.trackId === t.id);
+    if (!confirm(`Spur „${t.name}“ entfernen?` + (affected.length ? `\n${affected.length} Anmerkung(en) werden zu „Ganzer Song“ verschoben (mit Hinweis [${t.name}]).` : ''))) return;
+    affected.forEach(a => { a.trackId = null; a.text = `[${t.name}] ${a.text}`; });
+    s.tracks = s.tracks.filter(x => x !== t);
+    commit();
+  },
+
+  'select-version'(el) {
+    ui.versionId = el.dataset.id; ui.editing = null;
+    render(); saveUi();
+  },
+  async 'delete-version'() {
+    const v = curVersion();
+    const n = annotsOf(v.id).length;
+    if (!confirm(`Version v${v.number} löschen? Die Audiodatei und ${n} Anmerkung(en) dieser Version werden entfernt.`)) return;
+    data.annotations.forEach(a => {
+      if (a.status === 'carried' && a.carriedToVersionId === v.id) { a.status = 'open'; delete a.carriedToVersionId; }
+    });
+    data.annotations = data.annotations.filter(a => a.versionId !== v.id);
+    data.versions = data.versions.filter(x => x !== v);
+    peakCache.delete(v.id);
+    await removeFile(v.path);
+    ui.versionId = null;
+    commit();
+  },
+
+  'set-filter'(el) { ui.filter = el.dataset.f; ui.editing = null; render(); saveUi(); },
+  'toggle-status'(el) {
+    const a = getAnnot(el.dataset.id);
+    if (!a || a.status === 'carried') return;
+    if (a.status === 'open') { a.status = 'done'; a.doneAt = now(); }
+    else { a.status = 'open'; delete a.doneAt; }
+    commit();
+  },
+  'edit-annot'(el) {
+    ui.editing = el.dataset.id;
+    render();
+    const ta = $(`#a-${ui.editing} .e-text`);
+    if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+  },
+  'cancel-edit'() { ui.editing = null; render(); },
+  'edit-time-now'(el) { el.closest('.annot').querySelector('.e-time').value = fmt(audio.currentTime); },
+  'save-annot'(el) {
+    const row = el.closest('.annot');
+    const a = getAnnot(row.dataset.id);
+    const text = row.querySelector('.e-text').value.trim();
+    if (!text) { alert('Der Text darf nicht leer sein.'); return; }
+    const tstr = row.querySelector('.e-time').value.trim();
+    const time = (a.time != null && tstr === fmt(a.time)) ? a.time : parseTime(tstr);
+    if (time === undefined) { alert('Zeit bitte als m:ss angeben, z.B. 1:23 (oder leer lassen).'); return; }
+    Object.assign(a, { text, trackId: row.querySelector('.e-track').value || null, type: row.querySelector('.e-type').value, time, updatedAt: now() });
+    ui.editing = null;
+    commit();
+  },
+  'delete-annot'(el) {
+    const a = getAnnot(el.dataset.id);
+    if (!confirm('Anmerkung löschen?\n\n' + a.text)) return;
+    // keep the history chain intact for copies made from this one
+    data.annotations.forEach(x => { if (x.carriedFromId === a.id) x.carriedFromId = a.carriedFromId || null; });
+    data.annotations = data.annotations.filter(x => x !== a);
+    commit();
+  },
+
+  'play'() { togglePlay(); },
+  'seek'(el) { seekTo(Number(el.dataset.time), true); },
+  'marker'(el) {
+    const a = getAnnot(el.dataset.id);
+    seekTo(a.time);
+    if (ui.filter !== 'all' && a.status !== ui.filter) { ui.filter = 'all'; render(); saveUi(); }
+    const row = document.getElementById('a-' + a.id);
+    if (row) {
+      row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      row.classList.add('flash');
+      setTimeout(() => row.classList.remove('flash'), 1400);
+    }
+  },
+};
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-action]');
+  if (!el || el.disabled) return;
+  const fn = actions[el.dataset.action];
+  if (fn) { e.preventDefault(); fn(el, e); }
+});
+
+document.addEventListener('change', e => {
+  if (e.target.matches('[data-upload]')) {
+    const f = e.target.files[0];
+    e.target.value = '';
+    addVersionFile(f);
+  } else if (e.target.matches('[data-vlabel]')) {
+    const v = curVersion();
+    if (v) { v.label = e.target.value.trim(); save(); renderSong(curSong()); }
+  }
+});
+
+/* ---------- New annotation form ---------- */
+$('#fText').addEventListener('input', () => {
+  if (!$('#fText').value) capturedTime = null;
+  else if (capturedTime == null) capturedTime = audio.currentTime;
+  updateTime();
+});
+$('#annotForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = curVersion();
+  const text = $('#fText').value.trim();
+  if (!v || !text) return;
+  data.annotations.push({
+    id: uid(), versionId: v.id,
+    trackId: $('#fTrack').value || null,
+    type: $('#fType').value,
+    text,
+    time: $('#fAtTime').checked ? round1(capturedTime ?? audio.currentTime) : null,
+    status: 'open',
+    createdAt: now(),
+  });
+  $('#fText').value = '';
+  capturedTime = null;
+  if (ui.filter === 'done') ui.filter = 'open';
+  commit();
+  updateTime();
+  $('#fText').focus();
+});
+
+/* ---------- Keyboard ---------- */
+document.addEventListener('keydown', e => {
+  if (!data || $('#songView').hidden || $('#carryDialog').open) return;
+  const t = e.target;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      if (t.id === 'fText') { e.preventDefault(); $('#annotForm').requestSubmit(); }
+      else if (t.classList.contains('e-text')) { e.preventDefault(); actions['save-annot'](t); }
+    } else if (e.key === 'Escape' && t.closest('.annot.editing')) {
+      actions['cancel-edit']();
+    }
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey || !curVersion()) return;
+  if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); seekTo(audio.currentTime - 5); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); seekTo(audio.currentTime + 5); }
+  else if (e.key === 'n' || e.key === 'N') {
+    e.preventDefault();
+    capturedTime = audio.currentTime;
+    $('#fAtTime').checked = true;
+    $('#fText').focus();
+    updateTime();
+  }
+});
+
+/* ---------- Drag & drop ---------- */
+const songView = $('#songView');
+songView.addEventListener('dragover', e => {
+  if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); songView.classList.add('dragging'); }
+});
+songView.addEventListener('dragleave', e => { if (!songView.contains(e.relatedTarget)) songView.classList.remove('dragging'); });
+songView.addEventListener('drop', e => {
+  e.preventDefault();
+  songView.classList.remove('dragging');
+  addVersionFile(e.dataTransfer.files[0]);
+});
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+
+window.addEventListener('beforeunload', e => {
+  if (saveTimer) { flush(); e.preventDefault(); e.returnValue = ''; }
+});
+
+initStart();
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(e => console.warn('Service Worker nicht registriert', e));
+}
+</script>
+</body>
+</html>
