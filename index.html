@@ -135,6 +135,60 @@ button.time{padding:1px 7px;font-size:12px;border-radius:5px;color:var(--accent2
 .songs-table tbody tr{cursor:pointer}
 .songs-table tbody tr:hover{background:var(--panel)}
 
+/* Navigation */
+.nav{display:flex;flex-direction:column;gap:2px;padding:0 8px 8px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.nav button{display:flex;align-items:center;gap:8px;text-align:left;background:none;border-color:transparent;color:var(--muted)}
+.nav button:hover{color:var(--text)}
+.nav button.active{background:var(--panel2);border-color:var(--line);color:var(--text)}
+.badge.red{background:var(--danger);color:#fff}
+.inline-select{padding:1px 6px;font-size:12px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:8px 16px;border-radius:8px;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+
+/* Social */
+.filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 16px}
+.post-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.post-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column}
+.post-card:hover{border-color:#4a505b}
+.thumb{aspect-ratio:1/1;background:var(--bg);display:grid;place-items:center;color:var(--muted);position:relative;overflow:hidden}
+.thumb img,.thumb video{width:100%;height:100%;object-fit:cover;display:block}
+.thumb .count{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.65);border-radius:10px;padding:1px 7px;font-size:11px;color:#fff}
+.pc-body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px}
+.pc-title{font-weight:600}
+.pc-text{color:var(--muted);font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.status{font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:4px;font-weight:600}
+.s-idea{color:var(--note);background:#2a2238}
+.s-draft{color:var(--accent2);background:#1c2935}
+.s-ready{color:var(--accent);background:#2b2418}
+.s-posted{color:var(--ok);background:#18291f}
+.panel-box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:18px}
+.editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field>span{font-size:12px;color:var(--muted)}
+.field.full{grid-column:1/-1}
+.counter{font-size:11px;color:var(--muted);text-align:right}
+.counter.over{color:var(--danger)}
+.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:10px}
+.media-item{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.media-actions{display:flex;justify-content:space-between;padding:2px 4px 4px}
+.media-name{font-size:11px;color:var(--muted);padding:6px 8px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dropbox{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;color:var(--muted);margin-top:10px}
+.dropbox label{color:var(--accent2);cursor:pointer}
+#socialView.dragging .dropbox{border-color:var(--accent);background:#2b2418}
+
+/* Kommunikation */
+.comm-month{font-size:12px;text-transform:uppercase;color:var(--muted);margin:18px 0 6px;letter-spacing:.05em;font-weight:600}
+.comm{display:grid;grid-template-columns:72px 100px 1fr auto;gap:12px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel);margin-bottom:6px}
+.comm:hover .row-actions{opacity:1}
+.c-date{font-variant-numeric:tabular-nums;color:var(--muted)}
+.c-type{font-size:13px;color:var(--muted)}
+.c-main{min-width:0}
+.c-notes{color:var(--muted);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:2px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.c-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+button.fu{padding:0 6px;font-size:11px;background:none;border-radius:4px}
+button.fu.due{color:var(--danger);border-color:var(--danger)}
+button.fu.done{color:var(--ok);text-decoration:line-through}
+
 /* Dialog */
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:22px;max-width:580px;width:92vw}
 dialog::backdrop{background:rgba(0,0,0,.6)}
@@ -159,6 +213,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <aside>
     <div class="brand">Musikproduktion<span id="saveState"></span></div>
     <div class="folder">Ordner: <span id="folderName"></span></div>
+    <div class="nav" id="nav"></div>
     <nav id="tree"></nav>
     <div class="side-foot">
       <button class="primary" data-action="add-album">+ Album</button>
@@ -173,6 +228,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     </section>
 
     <section id="albumView" class="view" hidden></section>
+    <section id="socialView" class="view" hidden></section>
+    <section id="commsView" class="view" hidden></section>
 
     <section id="songView" class="view" hidden>
       <div id="songHeader"></div>
@@ -221,6 +278,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 </div>
 
 <audio id="audio" preload="auto"></audio>
+<div id="toast" class="toast" hidden></div>
 
 <dialog id="carryDialog">
   <form method="dialog">
@@ -238,6 +296,10 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 'use strict';
 
 const DEFAULT_TRACKS = ['Voice 1', 'Voice 2', 'Gitarre 1', 'Gitarre 2', 'Bass', 'Drums'];
+const DEFAULT_BANDS = [{ name: 'Onkel Pirmin', handle: 'onkel_pirmin' }, { name: 'Riedmann', handle: 'riedmann.rocks' }];
+const POST_STATUS = { idea: 'Idee', draft: 'Entwurf', ready: 'Fertig', posted: 'Gepostet' };
+const POST_FORMAT = { post: 'Post', carousel: 'Karussell', reel: 'Reel', story: 'Story' };
+const COMM_TYPES = { email: 'E-Mail', phone: 'Telefon', message: 'Nachricht', meeting: 'Treffen', letter: 'Brief', other: 'Sonstiges' };
 const $ = (s, r = document) => r.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const now = () => new Date().toISOString();
@@ -251,6 +313,22 @@ function fmt(t) {
 }
 function fmtDate(iso) {
   return new Date(iso).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: '2-digit' });
+}
+// local calendar day as yyyy-mm-dd
+function todayStr() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+const fmtDay = s => s ? new Date(s + 'T00:00').toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '';
+const fmtSize = b => b >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
+const opts = (map, sel) => Object.entries(map).map(([k, l]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${l}</option>`).join('');
+let toastTimer = null;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 1800);
 }
 // returns seconds, null (empty) or undefined (invalid)
 function parseTime(str) {
@@ -282,15 +360,27 @@ async function kvSet(k, v) {
 
 /* ---------- State ---------- */
 let dir = null, data = null;
-const ui = { albumId: null, songId: null, versionId: null, filter: 'open', editing: null, expanded: new Set() };
+const ui = {
+  section: 'production', albumId: null, songId: null, versionId: null, filter: 'open', editing: null, expanded: new Set(),
+  postId: null, postFilter: { band: '', status: '' },
+  commEditing: null, commFilter: { q: '', band: '', type: '', due: false },
+};
+let commDraft = null;
 
 function saveUi() {
-  localStorage.setItem('mp-ui', JSON.stringify({ albumId: ui.albumId, songId: ui.songId, versionId: ui.versionId, filter: ui.filter, expanded: [...ui.expanded] }));
+  localStorage.setItem('mp-ui', JSON.stringify({
+    section: ui.section, albumId: ui.albumId, songId: ui.songId, versionId: ui.versionId, filter: ui.filter, expanded: [...ui.expanded],
+    postId: ui.postId, postFilter: ui.postFilter, commFilter: ui.commFilter,
+  }));
 }
 function loadUi() {
   try {
     const u = JSON.parse(localStorage.getItem('mp-ui') || '{}');
-    Object.assign(ui, u, { expanded: new Set(u.expanded || []), editing: null });
+    Object.assign(ui, u, {
+      expanded: new Set(u.expanded || []), editing: null, commEditing: null,
+      postFilter: { band: '', status: '', ...u.postFilter },
+      commFilter: { q: '', band: '', type: '', due: false, ...u.commFilter },
+    });
   } catch { /* ignore */ }
 }
 
@@ -304,6 +394,15 @@ const annotsOf = versionId => data.annotations.filter(a => a.versionId === versi
 const latestVersion = songId => versionsOf(songId).at(-1);
 const openCount = versionId => annotsOf(versionId).filter(a => a.status === 'open').length;
 const curSong = () => (ui.songId && getSong(ui.songId)) || null;
+const getBand = id => data.bands.find(b => b.id === id);
+const bandName = id => getBand(id)?.name || '';
+const curPost = () => (ui.section === 'social' && ui.postId && data.posts.find(p => p.id === ui.postId)) || null;
+const bandOptions = (sel, emptyLabel) => `<option value="">${emptyLabel}</option>` +
+  data.bands.map(b => `<option value="${b.id}" ${b.id === sel ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
+function albumOptions(bandId, sel) {
+  const list = data.albums.filter(a => !bandId || !a.bandId || a.bandId === bandId || a.id === sel);
+  return `<option value="">– kein Album –</option>` + list.map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.title)}</option>`).join('');
+}
 function curVersion() {
   const s = curSong();
   if (!s) return null;
@@ -385,6 +484,9 @@ function normalize(d) {
     songs: d.songs || [],
     versions: d.versions || [],
     annotations: d.annotations || [],
+    bands: d.bands || DEFAULT_BANDS.map(b => ({ id: uid(), ...b })),
+    posts: d.posts || [],
+    comms: d.comms || [],
     createdAt: d.createdAt || now(),
   };
 }
@@ -405,7 +507,7 @@ async function openDir(h) {
   render();
 }
 async function dailyBackup() {
-  if (!data.albums.length) return;
+  if (!data.albums.length && !data.posts.length && !data.comms.length) return;
   const path = `backups/data-${new Date().toISOString().slice(0, 10)}.json`;
   try { await readFile(path); return; } catch { /* not yet there */ }
   try { await writeFile(path, JSON.stringify(data, null, 2)); } catch (e) { console.warn('Backup fehlgeschlagen', e); }
@@ -426,24 +528,39 @@ async function initStart() {
 
 /* ---------- Rendering ---------- */
 function render() {
+  renderNav();
   renderTree();
   renderMain();
 }
 
+function renderNav() {
+  const today = todayStr();
+  const due = data.comms.filter(c => c.followUp && !c.followUpDone && c.followUp <= today).length;
+  const openPosts = data.posts.filter(p => p.status !== 'posted').length;
+  const items = [
+    ['production', 'Produktion', ''],
+    ['social', 'Social Media', openPosts ? `<span class="muted small" title="noch nicht gepostet">${openPosts}</span>` : ''],
+    ['comms', 'Kommunikation', due ? `<span class="badge red" title="fällige Wiedervorlagen">${due}</span>` : ''],
+  ];
+  $('#nav').innerHTML = items.map(([s, l, b]) =>
+    `<button class="${ui.section === s ? 'active' : ''}" data-action="section" data-s="${s}"><span class="grow">${l}</span>${b}</button>`).join('');
+}
+
 function renderTree() {
   $('#folderName').textContent = dir?.name || '';
+  const prod = ui.section === 'production';
   $('#tree').innerHTML = data.albums.length ? data.albums.map(a => {
     const open = ui.expanded.has(a.id);
     const songs = songsOf(a.id);
     return `<div class="album">
-      <div class="album-row ${ui.albumId === a.id && !ui.songId ? 'active' : ''}" data-action="select-album" data-id="${a.id}">
+      <div class="album-row ${prod && ui.albumId === a.id && !ui.songId ? 'active' : ''}" data-action="select-album" data-id="${a.id}">
         <span class="caret">${open ? '▾' : '▸'}</span><span class="grow">${esc(a.title)}</span>${a.year ? `<span class="muted small">${esc(a.year)}</span>` : ''}
       </div>
       ${open ? `<div class="songs">
         ${songs.map(s => {
           const v = latestVersion(s.id);
           const n = v ? openCount(v.id) : 0;
-          return `<div class="song-row ${ui.songId === s.id ? 'active' : ''}" data-action="select-song" data-id="${s.id}"><span class="grow">${esc(s.title)}</span>${n ? `<span class="badge" title="offen in v${v.number}">${n}</span>` : ''}</div>`;
+          return `<div class="song-row ${prod && ui.songId === s.id ? 'active' : ''}" data-action="select-song" data-id="${s.id}"><span class="grow">${esc(s.title)}</span>${n ? `<span class="badge" title="offen in v${v.number}">${n}</span>` : ''}</div>`;
         }).join('')}
         <button class="link" data-action="add-song" data-id="${a.id}">+ Song</button>
       </div>` : ''}
@@ -452,6 +569,14 @@ function renderTree() {
 }
 
 function renderMain() {
+  $('#socialView').hidden = ui.section !== 'social';
+  $('#commsView').hidden = ui.section !== 'comms';
+  if (ui.section !== 'production') {
+    ['#emptyView', '#albumView', '#songView'].forEach(sel => { $(sel).hidden = true; });
+    loadAudio(null);
+    if (ui.section === 'social') renderSocial(); else renderComms();
+    return;
+  }
   const s = curSong();
   const a = ui.albumId ? getAlbum(ui.albumId) : null;
   $('#emptyView').hidden = !!(s || a);
@@ -468,7 +593,7 @@ function renderAlbum(a) {
   const songs = songsOf(a.id);
   $('#albumView').innerHTML = `
     <div class="page-head">
-      <div><div class="crumb">Album${a.year ? ' · ' + esc(a.year) : ''}</div><h1>${esc(a.title)}</h1></div>
+      <div><div class="crumb">Album${a.year ? ' · ' + esc(a.year) : ''} · <select class="inline-select" data-album-band title="Band">${bandOptions(a.bandId, 'ohne Band')}</select></div><h1>${esc(a.title)}</h1></div>
       <div class="head-actions">
         <button class="primary" data-action="add-song" data-id="${a.id}">+ Song</button>
         <button data-action="rename-album">Bearbeiten</button>
@@ -622,6 +747,250 @@ function renderMarkers() {
     .filter(a => a.time != null && a.status !== 'carried')
     .map(a => `<button class="marker st-${a.status} t-${a.type}" style="left:${Math.min(100, a.time / d * 100)}%" data-action="marker" data-id="${a.id}" title="${fmt(a.time)} – ${esc(a.text)}"></button>`)
     .join('');
+}
+
+/* ---------- Social media ---------- */
+const mediaUrls = new Map();
+async function mediaUrl(path) {
+  if (!mediaUrls.has(path)) mediaUrls.set(path, URL.createObjectURL(await readFile(path)));
+  return mediaUrls.get(path);
+}
+function hydrateMedia(root) {
+  root.querySelectorAll('[data-path]').forEach(async el => {
+    try {
+      const u = await mediaUrl(el.dataset.path);
+      el.src = el.tagName === 'VIDEO' ? u + '#t=0.1' : u;
+    } catch {
+      el.replaceWith(Object.assign(document.createElement('span'), { className: 'small', textContent: 'Datei fehlt' }));
+    }
+  });
+}
+const mediaEl = (m, controls) => m.type.startsWith('video/')
+  ? `<video data-path="${esc(m.path)}" muted playsinline preload="metadata" ${controls ? 'controls' : ''}></video>`
+  : `<img data-path="${esc(m.path)}" alt="">`;
+
+function renderSocial() {
+  const p = curPost();
+  if (p) return renderPostEditor(p);
+  ui.postId = null;
+  const f = ui.postFilter;
+  const inBand = x => !f.band || x.bandId === f.band;
+  const list = data.posts.filter(x => inBand(x) && (!f.status || x.status === f.status)).sort((a, b) =>
+    (a.status === 'posted') - (b.status === 'posted') ||
+    (a.status === 'posted' ? (b.postedAt || '').localeCompare(a.postedAt || '') : (a.plannedAt || '9999').localeCompare(b.plannedAt || '9999')) ||
+    b.createdAt.localeCompare(a.createdAt));
+  const count = s => data.posts.filter(x => inBand(x) && (!s || x.status === s)).length;
+  $('#socialView').innerHTML = `
+    <div class="page-head">
+      <div><div class="crumb">Bilder, Videos und Texte vorbereiten, später selbst posten</div><h1>Social Media</h1></div>
+      <div class="head-actions"><button class="primary" data-action="new-post">+ Neuer Post</button></div>
+    </div>
+    <div class="tracks">
+      <span class="label">Bands</span>
+      ${data.bands.map(b => `<span class="chip"><span data-action="rename-band" data-id="${b.id}" title="Bearbeiten">${esc(b.name)}${b.handle ? ` <span class="muted">@${esc(b.handle)}</span>` : ''}</span><button class="chip-x" data-action="delete-band" data-id="${b.id}" title="Band entfernen">×</button></span>`).join('')}
+      <button class="chip add" data-action="add-band">+ Band</button>
+    </div>
+    <div class="filters">
+      <select data-pf="band">${bandOptions(f.band, 'Alle Bands')}</select>
+      <div class="seg">${[['', 'Alle'], ...Object.entries(POST_STATUS)].map(([s, l]) =>
+        `<button class="${f.status === s ? 'active' : ''}" data-action="post-filter" data-s="${s}">${l} <span class="muted">${count(s)}</span></button>`).join('')}</div>
+    </div>
+    ${list.length ? `<div class="post-grid">${list.map(postCard).join('')}</div>`
+      : `<div class="empty-box">${data.posts.length ? 'Keine Posts für diesen Filter.' : 'Noch keine Posts. <button class="link" data-action="new-post">Ersten Post anlegen</button>'}</div>`}`;
+  hydrateMedia($('#socialView'));
+}
+
+function postCard(p) {
+  const m = p.media[0];
+  const where = [bandName(p.bandId), getAlbum(p.albumId)?.title].filter(Boolean).join(' · ');
+  const when = p.status === 'posted' ? (p.postedAt ? 'gepostet ' + fmtDay(p.postedAt) : '') : (p.plannedAt ? 'geplant ' + fmtDay(p.plannedAt) : '');
+  return `<div class="post-card" data-action="open-post" data-id="${p.id}">
+    <div class="thumb">${m ? mediaEl(m) : '<span class="small">keine Medien</span>'}${p.media.length > 1 ? `<span class="count">${p.media.length}</span>` : ''}</div>
+    <div class="pc-body">
+      <div class="meta-row"><span class="status s-${p.status}">${POST_STATUS[p.status]}</span><span class="muted small">${POST_FORMAT[p.format] || ''}${when ? ' · ' + when : ''}</span></div>
+      <div class="pc-title">${esc(p.title || 'Ohne Titel')}</div>
+      ${where ? `<div class="muted small">${esc(where)}</div>` : ''}
+      <div class="pc-text">${esc(p.caption || '')}</div>
+    </div>
+  </div>`;
+}
+
+function captionStats(text) {
+  return { len: [...(text || '')].length, tags: ((text || '').match(/#[\p{L}\p{N}_]+/gu) || []).length };
+}
+function updateCapCounter(p) {
+  const { len, tags } = captionStats(p.caption);
+  const el = $('#capCounter');
+  if (!el) return;
+  el.textContent = `${len} / 2200 Zeichen · ${tags} / 30 Hashtags`;
+  el.classList.toggle('over', len > 2200 || tags > 30);
+}
+
+function renderPostEditor(p) {
+  $('#socialView').innerHTML = `
+    <div class="page-head">
+      <div><div class="crumb"><button class="link small" data-action="close-post">← Social Media</button></div><h1>${esc(p.title || 'Neuer Post')}</h1></div>
+      <div class="head-actions">
+        <button data-action="copy-caption">Text kopieren</button>
+        ${p.status !== 'posted' ? '<button class="primary" data-action="mark-posted">Als gepostet markieren</button>' : ''}
+        <button class="danger-text" data-action="delete-post">Löschen</button>
+      </div>
+    </div>
+    <div class="panel-box editor-grid">
+      <label class="field full"><span>Titel (nur für dich)</span><input data-pfield="title" value="${esc(p.title || '')}" placeholder="z.B. Teaser Single 1"></label>
+      <label class="field"><span>Band</span><select data-pfield="bandId">${bandOptions(p.bandId, '– keine –')}</select></label>
+      <label class="field"><span>Album</span><select data-pfield="albumId">${albumOptions(p.bandId, p.albumId)}</select></label>
+      <label class="field"><span>Format</span><select data-pfield="format">${opts(POST_FORMAT, p.format)}</select></label>
+      <label class="field"><span>Status</span><select data-pfield="status">${opts(POST_STATUS, p.status)}</select></label>
+      <label class="field"><span>Geplant am</span><input type="date" data-pfield="plannedAt" value="${p.plannedAt || ''}"></label>
+      ${p.status === 'posted' ? `<label class="field"><span>Gepostet am</span><input type="date" data-pfield="postedAt" value="${p.postedAt || ''}"></label>` : '<div></div>'}
+      <label class="field full"><span>Text / Caption</span>
+        <textarea data-pfield="caption" rows="8" placeholder="Post-Text inklusive Hashtags …">${esc(p.caption || '')}</textarea>
+        <div class="counter" id="capCounter"></div>
+      </label>
+      <label class="field full"><span>Notizen (intern)</span><textarea data-pfield="notes" rows="2" placeholder="Musik fürs Reel, wer markiert wird, Ideen …">${esc(p.notes || '')}</textarea></label>
+    </div>
+    <h2>Medien <span class="muted small">${p.media.length}</span></h2>
+    <div class="media-grid">${p.media.map((m, i) => `
+      <div class="media-item">
+        <div class="thumb">${mediaEl(m, true)}</div>
+        <div class="media-name" title="${esc(m.name)}">${esc(m.name)} · ${fmtSize(m.size)}</div>
+        <div class="media-actions">
+          <span>
+            <button class="icon" data-action="media-move" data-id="${m.id}" data-dir="-1" ${i === 0 ? 'disabled' : ''} title="nach vorne">←</button>
+            <button class="icon" data-action="media-move" data-id="${m.id}" data-dir="1" ${i === p.media.length - 1 ? 'disabled' : ''} title="nach hinten">→</button>
+          </span>
+          <span>
+            <button class="icon" data-action="media-download" data-id="${m.id}" title="Herunterladen">⤓</button>
+            <button class="icon" data-action="media-delete" data-id="${m.id}" title="Entfernen">✕</button>
+          </span>
+        </div>
+      </div>`).join('')}</div>
+    <div class="dropbox">Fotos oder Videos hierher ziehen oder <label>Dateien auswählen<input type="file" multiple accept="image/*,video/*" hidden data-post-upload></label></div>`;
+  updateCapCounter(p);
+  hydrateMedia($('#socialView'));
+}
+
+async function addPostMedia(files) {
+  const p = curPost();
+  if (!p) return;
+  const media = [...files].filter(f => /^(image|video)\//.test(f.type));
+  if (!media.length) { alert('Bitte Bilder oder Videos wählen.'); return; }
+  for (const f of media) {
+    const id = uid();
+    const ext = (f.name.match(/\.([a-z0-9]+)$/i)?.[1] || 'bin').toLowerCase();
+    const path = `social/${p.id}/${id}.${ext}`;
+    setSaveState(`kopiert ${f.name} …`);
+    try { await writeFile(path, f); }
+    catch (e) { alert(`${f.name} konnte nicht gespeichert werden: ${e.message}`); continue; }
+    p.media.push({ id, path, name: f.name, type: f.type, size: f.size, addedAt: now() });
+  }
+  p.updatedAt = now();
+  commit();
+}
+
+/* ---------- Communication log ---------- */
+function filteredComms() {
+  const f = ui.commFilter, q = f.q.trim().toLowerCase();
+  return data.comms.filter(c =>
+    (!f.band || c.bandId === f.band) &&
+    (!f.type || c.type === f.type) &&
+    (!f.due || (c.followUp && !c.followUpDone)) &&
+    (!q || [c.contact, c.subject, c.notes].join(' ').toLowerCase().includes(q))
+  ).sort((a, b) => f.due
+    ? a.followUp.localeCompare(b.followUp)
+    : (b.date || '').localeCompare(a.date || '') || b.createdAt.localeCompare(a.createdAt));
+}
+
+function renderComms() {
+  const f = ui.commFilter;
+  const ed = ui.commEditing === 'new' ? commDraft : data.comms.find(c => c.id === ui.commEditing);
+  if (!ed) ui.commEditing = null;
+  $('#commsView').innerHTML = `
+    <div class="page-head">
+      <div><div class="crumb">E-Mails, Anrufe, Nachrichten, Treffen</div><h1>Kommunikation</h1></div>
+      <div class="head-actions">
+        <button data-action="comm-export" title="Aktuell gefilterte Liste als CSV (Excel)">CSV exportieren</button>
+        <button class="primary" data-action="new-comm">+ Eintrag</button>
+      </div>
+    </div>
+    ${ed ? commForm(ed) : ''}
+    <div class="filters">
+      <input data-cf="q" placeholder="Suchen in Kontakt, Betreff, Notizen …" value="${esc(f.q)}" style="flex:1;min-width:180px">
+      <select data-cf="band">${bandOptions(f.band, 'Alle Bands')}</select>
+      <select data-cf="type"><option value="">Alle Arten</option>${opts(COMM_TYPES, f.type)}</select>
+      <label class="check-label"><input type="checkbox" data-cf="due" ${f.due ? 'checked' : ''}> nur offene Wiedervorlagen</label>
+    </div>
+    <div id="commList"></div>`;
+  renderCommList();
+}
+
+function commForm(c) {
+  const contacts = [...new Set(data.comms.map(x => x.contact).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  return `<div class="panel-box" id="commForm">
+    <div class="editor-grid">
+      <label class="field"><span>Datum</span><input type="date" data-c="date" value="${c.date || ''}"></label>
+      <label class="field"><span>Art</span><select data-c="type">${opts(COMM_TYPES, c.type)}</select></label>
+      <label class="field"><span>Richtung</span><select data-c="direction">
+        <option value="out" ${c.direction !== 'in' ? 'selected' : ''}>ausgehend (ich → Kontakt)</option>
+        <option value="in" ${c.direction === 'in' ? 'selected' : ''}>eingehend (Kontakt → ich)</option></select></label>
+      <label class="field"><span>Kontakt</span><input data-c="contact" list="contactList" value="${esc(c.contact || '')}" placeholder="Name, Firma, E-Mail …"></label>
+      <label class="field full"><span>Betreff</span><input data-c="subject" value="${esc(c.subject || '')}" placeholder="Worum ging es?"></label>
+      <label class="field full"><span>Notizen / Inhalt</span><textarea data-c="notes" rows="4" placeholder="Kurz festhalten, was gesagt oder vereinbart wurde …">${esc(c.notes || '')}</textarea></label>
+      <label class="field"><span>Band</span><select data-c="bandId">${bandOptions(c.bandId, '– keine –')}</select></label>
+      <label class="field"><span>Album</span><select data-c="albumId">${albumOptions(null, c.albumId)}</select></label>
+      <label class="field"><span>Wiedervorlage (optional)</span><input type="date" data-c="followUp" value="${c.followUp || ''}"></label>
+    </div>
+    <div class="form-row"><span class="grow"></span><button data-action="cancel-comm">Abbrechen</button><button class="primary" data-action="save-comm">Speichern</button></div>
+    <datalist id="contactList">${contacts.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+  </div>`;
+}
+
+function renderCommList() {
+  const box = $('#commList');
+  if (!box) return;
+  const list = filteredComms();
+  const today = todayStr();
+  if (!list.length) {
+    box.innerHTML = `<div class="empty-box">${data.comms.length ? 'Keine Einträge für diesen Filter.' : 'Noch keine Einträge. Halte hier fest, wem du wann was geschickt oder mit wem du telefoniert hast.'}</div>`;
+    return;
+  }
+  let html = '', month = null;
+  for (const c of list) {
+    const m = ui.commFilter.due ? 'Offene Wiedervorlagen' : (c.date || '').slice(0, 7);
+    if (m !== month) {
+      month = m;
+      const label = ui.commFilter.due ? m : (m ? new Date(m + '-01T00:00').toLocaleDateString('de-AT', { month: 'long', year: 'numeric' }) : 'Ohne Datum');
+      html += `<div class="comm-month">${esc(label)}</div>`;
+    }
+    const band = bandName(c.bandId), album = getAlbum(c.albumId)?.title;
+    const fuCls = c.followUpDone ? 'done' : (c.followUp <= today ? 'due' : '');
+    html += `<div class="comm" id="c-${c.id}">
+      <div class="c-date">${fmtDay(c.date)}</div>
+      <div class="c-type" title="${c.direction === 'in' ? 'eingehend' : 'ausgehend'}">${c.direction === 'in' ? '←' : '→'} ${COMM_TYPES[c.type] || esc(c.type)}</div>
+      <div class="c-main">
+        <div><strong>${esc(c.contact || '–')}</strong>${c.subject ? ` · ${esc(c.subject)}` : ''}</div>
+        ${c.notes ? `<div class="c-notes" title="${esc(c.notes)}">${esc(c.notes)}</div>` : ''}
+        <div class="c-meta">
+          ${band ? `<span class="tag">${esc(band)}</span>` : ''}${album ? `<span class="tag">${esc(album)}</span>` : ''}
+          ${c.followUp ? `<button class="fu ${fuCls}" data-action="toggle-followup" data-id="${c.id}" title="${c.followUpDone ? 'Wieder öffnen' : 'Als erledigt markieren'}">Wiedervorlage ${fmtDay(c.followUp)}${c.followUpDone ? ' ✓' : ''}</button>` : ''}
+        </div>
+      </div>
+      <div class="row-actions">
+        <button class="icon" data-action="edit-comm" data-id="${c.id}" title="Bearbeiten">✎</button>
+        <button class="icon" data-action="delete-comm" data-id="${c.id}" title="Löschen">✕</button>
+      </div>
+    </div>`;
+  }
+  box.innerHTML = html;
+}
+
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
 /* ---------- Audio & waveform ---------- */
@@ -847,14 +1216,16 @@ const actions = {
     const year = prompt('Jahr (optional):', String(new Date().getFullYear()));
     const a = { id: uid(), title: title.trim(), year: (year || '').trim(), createdAt: now() };
     data.albums.push(a);
+    ui.section = 'production';
     ui.albumId = a.id; ui.songId = null;
     ui.expanded.add(a.id);
     commit();
   },
   'select-album'(el) {
     const id = el.dataset.id;
-    if (ui.albumId === id && !ui.songId && ui.expanded.has(id)) ui.expanded.delete(id);
+    if (ui.section === 'production' && ui.albumId === id && !ui.songId && ui.expanded.has(id)) ui.expanded.delete(id);
     else ui.expanded.add(id);
+    ui.section = 'production';
     ui.albumId = id; ui.songId = null; ui.editing = null;
     render(); saveUi();
   },
@@ -872,6 +1243,7 @@ const actions = {
     const songs = songsOf(a.id);
     if (!confirm(`Album „${a.title}“ mit ${songs.length} Song(s) inklusive aller Versionen, Audiodateien und Anmerkungen löschen?`)) return;
     for (const s of songs) await deleteSongData(s);
+    for (const x of [...data.posts, ...data.comms]) if (x.albumId === a.id) x.albumId = null;
     data.albums = data.albums.filter(x => x !== a);
     ui.albumId = null; ui.songId = null;
     commit();
@@ -884,12 +1256,14 @@ const actions = {
     const pos = Math.max(0, ...songsOf(albumId).map(s => s.position)) + 1;
     const s = { id: uid(), albumId, title: title.trim(), position: pos, tracks: data.defaultTracks.map(name => ({ id: uid(), name })), createdAt: now() };
     data.songs.push(s);
+    ui.section = 'production';
     ui.albumId = albumId; ui.songId = s.id; ui.versionId = null;
     ui.expanded.add(albumId);
     commit();
   },
   'select-song'(el) {
     const s = getSong(el.dataset.id);
+    ui.section = 'production';
     ui.songId = s.id; ui.albumId = s.albumId; ui.versionId = null; ui.editing = null;
     ui.expanded.add(s.albumId);
     render(); saveUi();
@@ -999,6 +1373,153 @@ const actions = {
     commit();
   },
 
+  'section'(el) {
+    ui.section = el.dataset.s;
+    ui.editing = null;
+    render(); saveUi();
+    $('main').scrollTop = 0;
+  },
+
+  /* Bands */
+  'add-band'() {
+    const name = prompt('Name der Band:');
+    if (!name?.trim()) return;
+    const handle = prompt('Instagram-Name (optional, ohne @):', '') || '';
+    data.bands.push({ id: uid(), name: name.trim(), handle: handle.trim().replace(/^@/, '') });
+    commit();
+  },
+  'rename-band'(el) {
+    const b = getBand(el.dataset.id);
+    const name = prompt('Name der Band:', b.name);
+    if (!name?.trim()) return;
+    const handle = prompt('Instagram-Name (optional, ohne @):', b.handle || '');
+    b.name = name.trim();
+    if (handle !== null) b.handle = handle.trim().replace(/^@/, '');
+    commit();
+  },
+  'delete-band'(el) {
+    const b = getBand(el.dataset.id);
+    if (!confirm(`Band „${b.name}“ entfernen? Posts, Einträge und Alben bleiben erhalten, sind dann aber keiner Band mehr zugeordnet.`)) return;
+    for (const x of [...data.posts, ...data.comms, ...data.albums]) if (x.bandId === b.id) x.bandId = null;
+    if (ui.postFilter.band === b.id) ui.postFilter.band = '';
+    if (ui.commFilter.band === b.id) ui.commFilter.band = '';
+    data.bands = data.bands.filter(x => x !== b);
+    commit();
+  },
+
+  /* Posts */
+  'new-post'() {
+    const p = {
+      id: uid(), bandId: ui.postFilter.band || (data.bands.length === 1 ? data.bands[0].id : null), albumId: null,
+      title: '', caption: '', notes: '', format: 'post', status: 'idea', plannedAt: null, postedAt: null,
+      media: [], createdAt: now(), updatedAt: now(),
+    };
+    data.posts.push(p);
+    ui.postId = p.id;
+    commit();
+    $('main').scrollTop = 0;
+    $('[data-pfield="title"]')?.focus();
+  },
+  'open-post'(el) { ui.postId = el.dataset.id; render(); saveUi(); $('main').scrollTop = 0; },
+  'close-post'() { ui.postId = null; render(); saveUi(); },
+  'post-filter'(el) { ui.postFilter.status = el.dataset.s; render(); saveUi(); },
+  async 'copy-caption'() {
+    const p = curPost();
+    try { await navigator.clipboard.writeText(p.caption || ''); toast('Text kopiert'); }
+    catch { alert('Kopieren nicht möglich. Bitte den Text im Feld markieren und mit ⌘C kopieren.'); }
+  },
+  'mark-posted'() {
+    const p = curPost();
+    p.status = 'posted';
+    p.postedAt = todayStr();
+    p.updatedAt = now();
+    commit();
+    toast('Als gepostet markiert');
+  },
+  async 'delete-post'() {
+    const p = curPost();
+    if (!confirm(`Post „${p.title || 'Ohne Titel'}“ mit ${p.media.length} Mediendatei(en) löschen?`)) return;
+    try { await (await dir.getDirectoryHandle('social')).removeEntry(p.id, { recursive: true }); } catch { /* none */ }
+    p.media.forEach(m => { if (mediaUrls.has(m.path)) { URL.revokeObjectURL(mediaUrls.get(m.path)); mediaUrls.delete(m.path); } });
+    data.posts = data.posts.filter(x => x !== p);
+    ui.postId = null;
+    commit();
+  },
+  'media-move'(el) {
+    const p = curPost();
+    const i = p.media.findIndex(m => m.id === el.dataset.id);
+    const j = i + Number(el.dataset.dir);
+    if (i < 0 || j < 0 || j >= p.media.length) return;
+    [p.media[i], p.media[j]] = [p.media[j], p.media[i]];
+    commit();
+  },
+  async 'media-delete'(el) {
+    const p = curPost();
+    const m = p.media.find(x => x.id === el.dataset.id);
+    if (!confirm(`„${m.name}“ aus diesem Post entfernen? Die Datei wird aus dem Projektordner gelöscht.`)) return;
+    await removeFile(m.path);
+    if (mediaUrls.has(m.path)) { URL.revokeObjectURL(mediaUrls.get(m.path)); mediaUrls.delete(m.path); }
+    p.media = p.media.filter(x => x !== m);
+    commit();
+  },
+  async 'media-download'(el) {
+    const m = curPost().media.find(x => x.id === el.dataset.id);
+    try { downloadBlob(await readFile(m.path), m.name); }
+    catch (e) { alert('Datei nicht gefunden: ' + m.path); }
+  },
+
+  /* Communication */
+  'new-comm'() {
+    commDraft = { date: todayStr(), type: 'email', direction: 'out', contact: '', subject: '', notes: '', bandId: ui.commFilter.band || null, albumId: null, followUp: null };
+    ui.commEditing = 'new';
+    render();
+    $('main').scrollTop = 0;
+    $('[data-c="contact"]')?.focus();
+  },
+  'edit-comm'(el) {
+    ui.commEditing = el.dataset.id;
+    render();
+    $('main').scrollTop = 0;
+  },
+  'cancel-comm'() { ui.commEditing = null; commDraft = null; render(); },
+  'save-comm'() {
+    const form = $('#commForm');
+    const v = {};
+    form.querySelectorAll('[data-c]').forEach(i => { v[i.dataset.c] = i.value.trim() || null; });
+    if (!v.date) { alert('Bitte ein Datum angeben.'); return; }
+    if (!v.contact && !v.subject) { alert('Bitte mindestens Kontakt oder Betreff angeben.'); return; }
+    if (ui.commEditing === 'new') {
+      data.comms.push({ id: uid(), ...v, followUpDone: false, createdAt: now() });
+    } else {
+      const c = data.comms.find(x => x.id === ui.commEditing);
+      if (c.followUp !== v.followUp) c.followUpDone = false;
+      Object.assign(c, v, { updatedAt: now() });
+    }
+    ui.commEditing = null;
+    commDraft = null;
+    commit();
+    toast('Eintrag gespeichert');
+  },
+  'delete-comm'(el) {
+    const c = data.comms.find(x => x.id === el.dataset.id);
+    if (!confirm(`Eintrag „${c.contact || ''}${c.subject ? ' · ' + c.subject : ''}“ löschen?`)) return;
+    data.comms = data.comms.filter(x => x !== c);
+    if (ui.commEditing === c.id) ui.commEditing = null;
+    commit();
+  },
+  'toggle-followup'(el) {
+    const c = data.comms.find(x => x.id === el.dataset.id);
+    c.followUpDone = !c.followUpDone;
+    commit();
+  },
+  'comm-export'() {
+    const rows = [['Datum', 'Art', 'Richtung', 'Kontakt', 'Betreff', 'Notizen', 'Band', 'Album', 'Wiedervorlage', 'Erledigt']]
+      .concat(filteredComms().map(c => [c.date, COMM_TYPES[c.type] || c.type, c.direction === 'in' ? 'eingehend' : 'ausgehend',
+        c.contact, c.subject, c.notes, bandName(c.bandId), getAlbum(c.albumId)?.title, c.followUp, c.followUpDone ? 'ja' : '']));
+    const csv = '﻿' + rows.map(r => r.map(x => `"${String(x ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `kommunikation-${todayStr()}.csv`);
+  },
+
   'play'() { togglePlay(); },
   'seek'(el) { seekTo(Number(el.dataset.time), true); },
   'marker'(el) {
@@ -1022,13 +1543,59 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('change', e => {
-  if (e.target.matches('[data-upload]')) {
-    const f = e.target.files[0];
-    e.target.value = '';
+  const t = e.target;
+  if (t.matches('[data-upload]')) {
+    const f = t.files[0];
+    t.value = '';
     addVersionFile(f);
-  } else if (e.target.matches('[data-vlabel]')) {
+  } else if (t.matches('[data-post-upload]')) {
+    const files = [...t.files];
+    t.value = '';
+    addPostMedia(files);
+  } else if (t.matches('[data-vlabel]')) {
     const v = curVersion();
-    if (v) { v.label = e.target.value.trim(); save(); renderSong(curSong()); }
+    if (v) { v.label = t.value.trim(); save(); renderSong(curSong()); }
+  } else if (t.matches('[data-album-band]')) {
+    getAlbum(ui.albumId).bandId = t.value || null;
+    commit();
+  } else if (t.matches('[data-pf="band"]')) {
+    ui.postFilter.band = t.value;
+    render(); saveUi();
+  } else if (t.matches('[data-pfield]') && (t.tagName === 'SELECT' || t.type === 'date')) {
+    const p = curPost();
+    if (!p) return;
+    const f = t.dataset.pfield;
+    p[f] = t.value || null;
+    if (f === 'bandId' && p.albumId) {
+      const a = getAlbum(p.albumId);
+      if (a?.bandId && a.bandId !== p.bandId) p.albumId = null;
+    }
+    if (f === 'status' && t.value === 'posted' && !p.postedAt) p.postedAt = todayStr();
+    p.updatedAt = now();
+    commit();
+  } else if (t.matches('[data-cf="band"], [data-cf="type"]')) {
+    ui.commFilter[t.dataset.cf] = t.value;
+    renderCommList(); saveUi();
+  } else if (t.matches('[data-cf="due"]')) {
+    ui.commFilter.due = t.checked;
+    renderCommList(); saveUi();
+  }
+});
+
+// text fields: save while typing, without re-rendering (keeps the cursor where it is)
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.matches('[data-pfield]') && t.type !== 'date' && t.tagName !== 'SELECT') {
+    const p = curPost();
+    if (!p) return;
+    p[t.dataset.pfield] = t.value;
+    p.updatedAt = now();
+    save();
+    if (t.dataset.pfield === 'caption') updateCapCounter(p);
+    if (t.dataset.pfield === 'title') $('#socialView h1').textContent = t.value || 'Neuer Post';
+  } else if (t.matches('[data-cf="q"]')) {
+    ui.commFilter.q = t.value;
+    renderCommList(); saveUi();
   }
 });
 
@@ -1096,6 +1663,16 @@ songView.addEventListener('drop', e => {
   e.preventDefault();
   songView.classList.remove('dragging');
   addVersionFile(e.dataTransfer.files[0]);
+});
+const socialView = $('#socialView');
+socialView.addEventListener('dragover', e => {
+  if (curPost() && e.dataTransfer.types.includes('Files')) { e.preventDefault(); socialView.classList.add('dragging'); }
+});
+socialView.addEventListener('dragleave', e => { if (!socialView.contains(e.relatedTarget)) socialView.classList.remove('dragging'); });
+socialView.addEventListener('drop', e => {
+  e.preventDefault();
+  socialView.classList.remove('dragging');
+  if (curPost() && e.dataTransfer.files.length) addPostMedia(e.dataTransfer.files);
 });
 window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', e => e.preventDefault());
