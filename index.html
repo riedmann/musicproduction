@@ -446,6 +446,38 @@ async function removeFile(path) {
 
 /* ---------- Saving ---------- */
 let saveTimer = null, saveChain = Promise.resolve();
+let lastSync = 0, writing = false, reloading = false;
+
+// remember the file's timestamp after our own read/write, so outside changes can be told apart
+async function markSynced() {
+  try { lastSync = (await (await dir.getFileHandle('data.json')).getFile()).lastModified; } catch { /* ignore */ }
+}
+
+// data.json changed by someone else (e.g. Claude or another device via cloud sync)? Reload it.
+async function checkExternalChange() {
+  if (!dir || !data || saveTimer || writing || reloading || document.hidden) return;
+  const ae = document.activeElement;
+  if (ae && (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' && !['checkbox', 'file'].includes(ae.type)))) return;
+  if ($('#carryDialog').open) return;
+  let f;
+  try { f = await (await dir.getFileHandle('data.json')).getFile(); } catch { return; }
+  if (f.lastModified <= lastSync) return;
+  reloading = true;
+  try {
+    data = normalize(JSON.parse(await f.text()));
+    lastSync = f.lastModified;
+    ui.editing = null;
+    render();
+    toast('Daten wurden aktualisiert');
+  } catch (e) {
+    console.warn('Neu laden fehlgeschlagen, neuer Versuch gleich', e);
+  } finally {
+    reloading = false;
+  }
+}
+window.addEventListener('focus', checkExternalChange);
+document.addEventListener('visibilitychange', checkExternalChange);
+setInterval(checkExternalChange, 4000);
 function setSaveState(text, err) {
   const el = $('#saveState');
   el.textContent = text;
@@ -460,14 +492,18 @@ function flush() {
   clearTimeout(saveTimer);
   saveTimer = null;
   saveChain = saveChain.then(async () => {
+    writing = true;
     try {
       data.updatedAt = now();
       await writeFile('data.json', JSON.stringify(data, null, 2));
+      await markSynced();
       setSaveState('gespeichert');
     } catch (e) {
       console.error(e);
       setSaveState('Fehler beim Speichern!', true);
       alert('Speichern fehlgeschlagen: ' + e.message);
+    } finally {
+      writing = false;
     }
   });
   return saveChain;
@@ -500,7 +536,7 @@ async function openDir(h) {
     if (e.name !== 'NotFoundError') { alert('data.json konnte nicht gelesen werden: ' + e.message); dir = null; return; }
   }
   data = normalize(raw);
-  if (!raw) await flush(); else await dailyBackup();
+  if (!raw) await flush(); else { await markSynced(); await dailyBackup(); }
   loadUi();
   $('#start').hidden = true;
   $('#app').hidden = false;
