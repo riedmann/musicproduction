@@ -1,7 +1,7 @@
 // Service Worker: lets the app start without internet.
 // Strategy: network first (so updates arrive), cache as fallback when offline.
 // Only the app's own files are cached; your songs and notes live in your folder.
-const CACHE = 'musikproduktion-v3';
+const CACHE = 'musikproduktion-v4';
 const FILES = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

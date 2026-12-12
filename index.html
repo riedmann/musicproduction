@@ -154,6 +154,7 @@ button.time{padding:1px 7px;font-size:12px;border-radius:5px;color:var(--accent2
 .thumb .count{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.65);border-radius:10px;padding:1px 7px;font-size:11px;color:#fff}
 .pc-body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px}
 .pc-title{font-weight:600}
+.pnr{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
 .pc-text{color:var(--muted);font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .meta-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .status{font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:4px;font-weight:600}
@@ -521,11 +522,19 @@ function normalize(d) {
     versions: d.versions || [],
     annotations: d.annotations || [],
     bands: d.bands || DEFAULT_BANDS.map(b => ({ id: uid(), ...b })),
-    posts: d.posts || [],
+    posts: numberPosts(d.posts || []),
     comms: d.comms || [],
     createdAt: d.createdAt || now(),
   };
 }
+
+// Every post gets a short number (#1, #2, ...) so it can be named in chat. Numbers never change or get reused.
+function numberPosts(posts) {
+  let max = Math.max(0, ...posts.map(p => p.nr || 0));
+  [...posts].filter(p => !p.nr).sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || '')).forEach(p => { p.nr = ++max; });
+  return posts;
+}
+const nextPostNr = () => Math.max(0, ...data.posts.map(p => p.nr || 0)) + 1;
 
 async function openDir(h) {
   dir = h;
@@ -844,7 +853,7 @@ function postCard(p) {
     <div class="thumb">${m ? mediaEl(m) : '<span class="small">keine Medien</span>'}${p.media.length > 1 ? `<span class="count">${p.media.length}</span>` : ''}</div>
     <div class="pc-body">
       <div class="meta-row"><span class="status s-${p.status}">${POST_STATUS[p.status]}</span><span class="muted small">${POST_FORMAT[p.format] || ''}${when ? ' · ' + when : ''}</span></div>
-      <div class="pc-title">${esc(p.title || 'Ohne Titel')}</div>
+      <div class="pc-title"><span class="pnr">#${p.nr}</span> ${esc(p.title || 'Ohne Titel')}</div>
       ${where ? `<div class="muted small">${esc(where)}</div>` : ''}
       <div class="pc-text">${esc(p.caption || '')}</div>
     </div>
@@ -865,7 +874,7 @@ function updateCapCounter(p) {
 function renderPostEditor(p) {
   $('#socialView').innerHTML = `
     <div class="page-head">
-      <div><div class="crumb"><button class="link small" data-action="close-post">← Social Media</button></div><h1>${esc(p.title || 'Neuer Post')}</h1></div>
+      <div><div class="crumb"><button class="link small" data-action="close-post">← Social Media</button></div><h1><span class="pnr">#${p.nr}</span> ${esc(p.title || 'Neuer Post')}</h1></div>
       <div class="head-actions">
         <button data-action="copy-caption">Text kopieren</button>
         ${p.status !== 'posted' ? '<button class="primary" data-action="mark-posted">Als gepostet markieren</button>' : ''}
@@ -1446,7 +1455,7 @@ const actions = {
   /* Posts */
   'new-post'() {
     const p = {
-      id: uid(), bandId: ui.postFilter.band || (data.bands.length === 1 ? data.bands[0].id : null), albumId: null,
+      id: uid(), nr: nextPostNr(), bandId: ui.postFilter.band || (data.bands.length === 1 ? data.bands[0].id : null), albumId: null,
       title: '', caption: '', notes: '', format: 'post', status: 'idea', plannedAt: null, postedAt: null,
       media: [], createdAt: now(), updatedAt: now(),
     };
