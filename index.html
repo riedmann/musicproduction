@@ -197,6 +197,50 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .carry-item{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:8px 10px;border-radius:8px;background:var(--bg);cursor:pointer}
 .carry-item input{grid-row:span 2;margin-top:3px}
 .dialog-actions{display:flex;justify-content:flex-end;gap:8px}
+
+/* Mobile */
+.mbar,.scrim{display:none}
+@media (hover:none){
+  .row-actions{opacity:1}
+}
+@media (max-width:760px){
+  html,body{height:auto}
+  body{font-size:15px}
+  #app{display:block;height:auto;min-height:100dvh}
+  .mbar{display:flex;align-items:center;gap:6px;position:sticky;top:0;z-index:30;background:var(--panel);border-bottom:1px solid var(--line);padding:6px 8px;padding-top:max(6px,env(safe-area-inset-top))}
+  .mbar-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  button.burger{font-size:22px;padding:4px 10px;color:var(--text)}
+  aside{position:fixed;top:0;bottom:0;left:0;width:min(300px,85vw);z-index:40;transform:translateX(-100%);transition:transform .2s;padding-top:env(safe-area-inset-top)}
+  #app.drawer-open aside{transform:none;box-shadow:0 0 40px rgba(0,0,0,.6)}
+  #app.drawer-open .scrim{display:block;position:fixed;inset:0;z-index:35;background:rgba(0,0,0,.5)}
+  main{overflow:visible}
+  .view{padding:14px 12px 90px}
+  h1{font-size:21px}
+  .page-head{flex-wrap:wrap;align-items:flex-start}
+  .head-actions{flex-wrap:wrap}
+  button{padding:8px 12px;min-height:38px}
+  button.icon,button.link,button.chip-x,button.fu,button.time,.seg button{min-height:0}
+  input,select,textarea{font-size:16px;padding:8px 10px}
+  .album-row,.song-row{padding:10px 8px}
+  .nav button{padding:10px 12px}
+  .editor-grid{grid-template-columns:1fr}
+  .post-grid{grid-template-columns:repeat(2,1fr);gap:8px}
+  .media-grid{grid-template-columns:repeat(2,1fr)}
+  .comm{grid-template-columns:1fr auto;gap:4px 10px}
+  .comm .c-date,.comm .c-type{grid-column:1;font-size:12px}
+  .comm .c-main{grid-column:1}
+  .comm .row-actions{grid-column:2;grid-row:1/span 3}
+  .songs-table{display:block;overflow-x:auto}
+  .label{width:auto}
+  .dropzone{padding:24px}
+  .wave-wrap{height:80px}
+  .toast{bottom:max(22px,env(safe-area-inset-bottom));max-width:90vw}
+  dialog{padding:16px;width:96vw}
+  .start-card{padding:22px}
+  .kbd-hint{display:none}
+  .version-meta{flex-wrap:wrap}
+  .version-meta .vlabel{flex-basis:100%}
+}
 </style>
 </head>
 <body>
@@ -211,6 +255,11 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 </div>
 
 <div id="app" hidden>
+  <header class="mbar">
+    <button class="icon burger" data-action="toggle-drawer" aria-label="Menü">☰</button>
+    <span class="mbar-title" id="mbarTitle">Musikproduktion</span>
+  </header>
+  <div class="scrim" data-action="toggle-drawer"></div>
   <aside>
     <div class="brand">Musikproduktion<span id="saveState"></span></div>
     <div class="folder">Ordner: <span id="folderName"></span></div>
@@ -251,7 +300,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
           <button id="playBtn" class="play" data-action="play" title="Play/Pause (Leertaste)">▶</button>
           <span id="timeLabel" class="time-label">0:00 / 0:00</span>
           <span class="grow"></span>
-          <span class="muted small">Leertaste = Play/Pause · ←/→ = 5 s · N = Anmerkung an aktueller Stelle</span>
+          <span class="muted small kbd-hint">Leertaste = Play/Pause · ←/→ = 5 s · N = Anmerkung an aktueller Stelle</span>
         </div>
       </div>
       <div id="versionMeta" class="version-meta"></div>
@@ -267,7 +316,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
             </select>
             <label class="check-label"><input type="checkbox" id="fAtTime"> <span id="fTimeLabel">an Stelle 0:00</span></label>
             <span class="grow"></span>
-            <span class="muted small">⌘↵ speichert</span>
+            <span class="muted small kbd-hint">⌘↵ speichert</span>
             <button class="primary" type="submit">Hinzufügen</button>
           </div>
         </form>
@@ -538,6 +587,8 @@ const nextPostNr = () => Math.max(0, ...data.posts.map(p => p.nr || 0)) + 1;
 
 async function openDir(h) {
   dir = h;
+  // keep the saved folder handle from being cleared by the browser (esp. on phones)
+  try { navigator.storage?.persist?.(); } catch { /* ignore */ }
   let raw = null;
   try {
     raw = JSON.parse(await (await readFile('data.json')).text());
@@ -558,6 +609,8 @@ async function dailyBackup() {
   try { await writeFile(path, JSON.stringify(data, null, 2)); } catch (e) { console.warn('Backup fehlgeschlagen', e); }
 }
 
+const DATA_FOLDER = '04_Produktion';
+
 async function initStart() {
   const box = $('#startActions');
   if (!('showDirectoryPicker' in window)) {
@@ -566,9 +619,17 @@ async function initStart() {
   }
   let h = null;
   try { h = await kvGet('dir'); } catch { /* ignore */ }
+  if (h && h.name !== DATA_FOLDER) h = null;
+  // Folder already allowed (e.g. "allow on every visit", or still granted from before)? Open it right away.
+  if (h) {
+    let p = 'prompt';
+    try { p = await h.queryPermission({ mode: 'readwrite' }); } catch { /* ignore */ }
+    if (p === 'granted') { await openDir(h); if (data) return; }
+  }
   box.innerHTML =
     (h ? `<button class="primary" data-action="resume-folder">Weiter mit „${esc(h.name)}“</button>` : '') +
-    `<button class="${h ? '' : 'primary'}" data-action="pick-folder">${h ? 'Anderen Ordner wählen' : 'Projektordner wählen'}</button>`;
+    `<button class="${h ? '' : 'primary'}" data-action="pick-folder">${h ? 'Ordner neu wählen' : `Ordner „${DATA_FOLDER}“ wählen`}</button>` +
+    (h ? '' : `<p class="muted small">Google Drive → Meine Ablage → 04 Music → 01 My Music → 03 Onkel Pirmin → <b>${DATA_FOLDER}</b></p>`);
 }
 
 /* ---------- Rendering ---------- */
@@ -579,6 +640,8 @@ function render() {
 }
 
 function renderNav() {
+  $('#mbarTitle').textContent = ui.section === 'social' ? 'Social Media' : ui.section === 'comms' ? 'Kommunikation'
+    : (curSong()?.title || (ui.albumId && getAlbum(ui.albumId)?.title) || 'Produktion');
   const today = todayStr();
   const due = data.comms.filter(c => c.followUp && !c.followUpDone && c.followUp <= today).length;
   const openPosts = data.posts.filter(p => p.status !== 'posted').length;
@@ -867,8 +930,8 @@ function updateCapCounter(p) {
   const { len, tags } = captionStats(p.caption);
   const el = $('#capCounter');
   if (!el) return;
-  el.textContent = `${len} / 2200 Zeichen · ${tags} / 30 Hashtags`;
-  el.classList.toggle('over', len > 2200 || tags > 30);
+  el.textContent = `${len} / 2200 Zeichen · ${tags} / 5 Hashtags`;
+  el.classList.toggle('over', len > 2200 || tags > 5);
 }
 
 function renderPostEditor(p) {
@@ -1230,10 +1293,15 @@ async function deleteSongData(s) {
 
 /* ---------- Actions ---------- */
 const actions = {
+  'toggle-drawer'() { $('#app').classList.toggle('drawer-open'); },
   async 'pick-folder'() {
     let h;
     try { h = await showDirectoryPicker({ id: 'musikproduktion', mode: 'readwrite' }); }
     catch (e) { if (e.name !== 'AbortError') alert(e.message); return; }
+    if (h.name !== DATA_FOLDER) {
+      alert(`Das ist der Ordner „${h.name}“. Bitte wähle den Ordner „${DATA_FOLDER}“.`);
+      return actions['pick-folder']();
+    }
     await kvSet('dir', h);
     await openDir(h);
   },
@@ -1243,6 +1311,7 @@ const actions = {
     let p = await h.queryPermission({ mode: 'readwrite' });
     if (p !== 'granted') p = await h.requestPermission({ mode: 'readwrite' });
     if (p === 'granted') await openDir(h);
+    else alert('Ohne Freigabe kann die App den Ordner nicht öffnen. Tipp: Wenn der Browser „Bei jedem Besuch zulassen“ anbietet, wähle das, dann fragt er nicht mehr.');
   },
   async 'change-folder'() {
     if (saveTimer) await flush();
@@ -1585,6 +1654,7 @@ document.addEventListener('click', e => {
   if (!el || el.disabled) return;
   const fn = actions[el.dataset.action];
   if (fn) { e.preventDefault(); fn(el, e); }
+  if (['select-song', 'section'].includes(el.dataset.action)) $('#app').classList.remove('drawer-open');
 });
 
 document.addEventListener('change', e => {
