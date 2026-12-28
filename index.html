@@ -485,7 +485,7 @@ async function findEntry(d, name, kind, create) {
   try { return await get(); }
   catch (e) {
     if (e.name !== 'NotFoundError') throw e;
-    for await (const h of d.values()) if (h.name === name && h.kind === kind) return h;
+    if (!d.isDrive) for await (const h of d.values()) if (h.name === name && h.kind === kind) return h;
     if (!create) throw e;
     return get({ create: true });
   }
@@ -524,28 +524,213 @@ async function removeFile(path) {
   catch (e) { console.warn('Konnte Datei nicht löschen', path, e); }
 }
 
+/* ---------- Google Drive ---------- */
+// Lets phones work on the same folder: these classes look like the browser's folder handles, but
+// read and write through the Drive API. The client ID is public by design (it is not a password).
+const GOOGLE_CLIENT_ID = '979781982944-n018t8qn3thns31ekf1gpc5pf481c6st.apps.googleusercontent.com';
+const DRIVE_API = 'https://www.googleapis.com/drive/v3/files';
+const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
+const DRIVE_FOLDER = 'application/vnd.google-apps.folder';
+const DRIVE_FIELDS = 'id,name,mimeType,modifiedTime,size,md5Checksum,trashed';
+let gToken = null; // { value, exp }, kept in memory only
+const driveAuthed = () => !!gToken && Date.now() < gToken.exp;
+const authError = () => Object.assign(new Error('Die Google-Anmeldung ist abgelaufen.'), { name: 'AuthError' });
+const driveTag = f => f.id + '|' + (f.md5Checksum || f.modifiedTime);
+
+async function gfetch(url, opts = {}) {
+  if (!driveAuthed()) throw authError();
+  const r = await fetch(url, { ...opts, headers: { ...opts.headers, Authorization: 'Bearer ' + gToken.value } });
+  if (r.status === 401) { gToken = null; throw authError(); }
+  if (r.status === 404) throw new DOMException('In Google Drive nicht gefunden', 'NotFoundError');
+  if (!r.ok) {
+    let msg = '';
+    try { msg = (await r.json()).error.message; } catch { /* ignore */ }
+    throw new Error(`Google Drive meldet ${r.status}. ${msg}`);
+  }
+  return r;
+}
+async function driveList(q) {
+  const out = [];
+  let page = '';
+  do {
+    const r = await (await gfetch(`${DRIVE_API}?${new URLSearchParams({ q: q + ' and trashed=false', fields: `nextPageToken,files(${DRIVE_FIELDS})`, orderBy: 'modifiedTime desc', pageSize: '200', ...(page && { pageToken: page }) })}`)).json();
+    out.push(...r.files);
+    page = r.nextPageToken;
+  } while (page);
+  return out;
+}
+const driveQuote = s => "'" + s.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+
+class DriveFile {
+  constructor(parent, name, meta) { this.kind = 'file'; this.parent = parent; this.name = name; this.meta = meta; }
+  async getFile() {
+    const b = await (await gfetch(`${DRIVE_API}/${this.meta.id}?alt=media`)).blob();
+    return new File([b], this.name, { type: this.meta.mimeType, lastModified: Date.parse(this.meta.modifiedTime) });
+  }
+  async createWritable() {
+    const parts = [];
+    return { write: async c => { parts.push(c); }, close: () => this.upload(new Blob(parts, { type: parts[0]?.type || this.meta?.mimeType || '' })) };
+  }
+  // The file only appears in Drive once the upload is complete, so nothing half-written is left behind.
+  async upload(blob) {
+    const type = blob.type || (this.name.endsWith('.json') ? 'application/json' : 'application/octet-stream');
+    const url = this.meta ? `${DRIVE_UPLOAD}/${this.meta.id}` : DRIVE_UPLOAD;
+    const method = this.meta ? 'PATCH' : 'POST';
+    const info = JSON.stringify(this.meta ? {} : { name: this.name, parents: [this.parent.id] });
+    let r;
+    if (blob.size < 4e6) {
+      const sep = 'mp' + crypto.randomUUID();
+      r = await gfetch(`${url}?uploadType=multipart&fields=${DRIVE_FIELDS}`, {
+        method, headers: { 'Content-Type': `multipart/related; boundary=${sep}` },
+        body: new Blob([`--${sep}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${info}\r\n--${sep}\r\nContent-Type: ${type}\r\n\r\n`, blob, `\r\n--${sep}--`]),
+      });
+    } else {
+      const start = await gfetch(`${url}?uploadType=resumable&fields=${DRIVE_FIELDS}`, {
+        method, headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': type }, body: info,
+      });
+      r = await gfetch(start.headers.get('Location'), { method: 'PUT', body: blob });
+    }
+    this.meta = await r.json();
+    this.parent.files.set(this.name, this.meta);
+  }
+}
+class DriveDir {
+  constructor(id, name) { this.kind = 'directory'; this.isDrive = true; this.id = id; this.name = name; this.files = new Map(); this.dirs = new Map(); }
+  // Known files are checked by id (always up to date); the Mac may have replaced them, then search by name.
+  async findFile(name) {
+    const known = this.files.get(name);
+    if (known) {
+      try {
+        const m = await (await gfetch(`${DRIVE_API}/${known.id}?fields=${DRIVE_FIELDS}`)).json();
+        if (!m.trashed) { this.files.set(name, m); return m; }
+      } catch (e) { if (e.name !== 'NotFoundError') throw e; }
+      this.files.delete(name);
+    }
+    const found = await driveList(`${driveQuote(this.id)} in parents and name=${driveQuote(name)} and mimeType!='${DRIVE_FOLDER}'`);
+    const m = found.find(f => Number(f.size) > 0) || found[0]; // newest first; never prefer an empty copy
+    if (m) this.files.set(name, m);
+    return m || null;
+  }
+  async getFileHandle(name, o) {
+    const m = await this.findFile(name);
+    if (!m && !o?.create) throw new DOMException(name + ' nicht gefunden', 'NotFoundError');
+    return new DriveFile(this, name, m);
+  }
+  getDirectoryHandle(name, o) {
+    if (!this.dirs.has(name)) {
+      const p = (async () => {
+        const [f] = await driveList(`${driveQuote(this.id)} in parents and name=${driveQuote(name)} and mimeType='${DRIVE_FOLDER}'`);
+        if (f) return new DriveDir(f.id, name);
+        if (!o?.create) throw new DOMException(name + ' nicht gefunden', 'NotFoundError');
+        const r = await gfetch(`${DRIVE_API}?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, mimeType: DRIVE_FOLDER, parents: [this.id] }) });
+        return new DriveDir((await r.json()).id, name);
+      })();
+      this.dirs.set(name, p);
+      p.catch(() => this.dirs.delete(name));
+    }
+    return this.dirs.get(name);
+  }
+  // Moves to Drive's trash, so it can be restored there.
+  async removeEntry(name) {
+    const id = (await this.findFile(name))?.id || (await this.getDirectoryHandle(name)).id;
+    await gfetch(`${DRIVE_API}/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{"trashed":true}' });
+    this.files.delete(name);
+    this.dirs.delete(name);
+  }
+  async *values() {
+    for (const f of await driveList(`${driveQuote(this.id)} in parents`))
+      yield f.mimeType === DRIVE_FOLDER ? new DriveDir(f.id, f.name) : new DriveFile(this, f.name, f);
+  }
+}
+
+// Sign-in: go to Google and come back with a one-hour token. silent = without showing anything,
+// works as long as the person is signed in to Google and has allowed the app before.
+function driveLogin(silent) {
+  const state = crypto.randomUUID();
+  localStorage.setItem('mp-auth-state', state);
+  const hint = localStorage.getItem('mp-google-user');
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID, redirect_uri: location.origin + location.pathname.replace(/index\.html$/, ''),
+    response_type: 'token', scope: 'https://www.googleapis.com/auth/drive', state,
+    ...(silent && { prompt: 'none' }), ...(hint && { login_hint: hint }),
+  }));
+}
+// Reads Google's answer from the address. Returns null if we are not coming back from Google.
+function takeLoginResult() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (!q.has('state')) return null;
+  history.replaceState(null, '', location.pathname + location.search);
+  const ok = q.get('state') === localStorage.getItem('mp-auth-state');
+  localStorage.removeItem('mp-auth-state');
+  if (!ok) return { error: 'state' };
+  if (q.get('access_token')) gToken = { value: q.get('access_token'), exp: Date.now() + (Number(q.get('expires_in')) - 60) * 1000 };
+  return { error: q.get('error') };
+}
+async function openDrive() {
+  try {
+    if (!localStorage.getItem('mp-google-user')) {
+      const u = await (await gfetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)')).json();
+      localStorage.setItem('mp-google-user', u.user.emailAddress);
+    }
+    let found = await driveList(`name=${driveQuote(DATA_FOLDER)} and mimeType='${DRIVE_FOLDER}' and 'me' in owners`);
+    if (found.length > 1) {
+      const withData = [];
+      for (const f of found) if (await new DriveDir(f.id, f.name).findFile('data.json')) withData.push(f);
+      found = withData;
+    }
+    if (found.length !== 1) {
+      alert(found.length ? `In Google Drive gibt es mehrere Ordner „${DATA_FOLDER}“ mit Daten. Bitte benenne die anderen um.`
+        : `Der Ordner „${DATA_FOLDER}“ wurde in Google Drive nicht gefunden. Ist es das richtige Google-Konto?`);
+      localStorage.removeItem('mp-google-user');
+      return;
+    }
+    await openDir(new DriveDir(found[0].id, found[0].name));
+  } catch (e) { alert(`Google Drive konnte nicht geöffnet werden: ${e.message}`); dir = null; }
+}
+
 /* ---------- Saving ---------- */
 let saveTimer = null, saveChain = Promise.resolve();
 let lastSync = 0, writing = false, reloading = false;
+let unsaved = false, lastPoll = 0; // unsaved: the last save failed, so do not reload over it
 
 // remember the file's timestamp after our own read/write, so outside changes can be told apart
 async function markSynced() {
+  if (dir.isDrive) { const m = dir.files.get('data.json'); lastSync = m ? driveTag(m) : 0; return; }
   try { lastSync = (await readFile('data.json')).lastModified; } catch { /* ignore */ }
 }
 
 // data.json changed by someone else (e.g. Claude or another device via cloud sync)? Reload it.
 async function checkExternalChange() {
-  if (!dir || !data || saveTimer || writing || reloading || document.hidden) return;
+  if (!dir || !data || saveTimer || writing || reloading || unsaved || document.hidden) return;
   const ae = document.activeElement;
   if (ae && (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' && !['checkbox', 'file'].includes(ae.type)))) return;
   if ($('#carryDialog').open) return;
-  let f;
-  try { f = await readFile('data.json'); } catch { return; }
-  if (f.lastModified <= lastSync) return;
+  let f, stamp;
+  if (dir.isDrive) {
+    if (!driveAuthed()) { // back after more than an hour: renew the sign-in, the view is restored afterwards
+      if (audio.paused && !ui.commEditing && !ui.editing && !$('#fText').value && navigator.onLine) driveLogin(true);
+      return;
+    }
+    if (Date.now() - lastPoll < 15000) return;
+    lastPoll = Date.now();
+    try {
+      const m = await dir.findFile('data.json');
+      if (!m || driveTag(m) === lastSync) return;
+      stamp = driveTag(m);
+      f = await new DriveFile(dir, 'data.json', m).getFile();
+    } catch { return; }
+  } else {
+    try { f = await readFile('data.json'); } catch { return; }
+    if (f.lastModified <= lastSync) return;
+    stamp = f.lastModified;
+  }
+  if (saveTimer || writing || reloading || unsaved) return; // edited while we were loading
   reloading = true;
   try {
-    data = normalize(JSON.parse(await f.text()));
-    lastSync = f.lastModified;
+    const fresh = normalize(JSON.parse(await f.text()));
+    if (saveTimer || writing) return;
+    data = fresh;
+    lastSync = stamp;
     ui.editing = null;
     render();
     toast('Daten wurden aktualisiert');
@@ -580,11 +765,34 @@ function flush() {
   saveChain = saveChain.then(async () => {
     writing = true;
     try {
+      if (dir.isDrive && lastSync) {
+        const m = await dir.findFile('data.json');
+        if (!m) throw new Error('data.json ist gerade nicht in Google Drive. Bitte gleich noch einmal versuchen.');
+        if (driveTag(m) !== lastSync) {
+          if (!confirm('Die Daten wurden inzwischen auf einem anderen Gerät geändert.\n\nOK: meine Version speichern und die andere überschreiben\nAbbrechen: die andere Version laden, meine letzte Änderung verwerfen')) {
+            data = normalize(JSON.parse(await (await readFile('data.json')).text()));
+            await markSynced();
+            unsaved = false;
+            setSaveState('');
+            render();
+            return;
+          }
+        }
+      }
       data.updatedAt = now();
       await writeFile('data.json', JSON.stringify(data, null, 2));
       await markSynced();
+      unsaved = false;
       setSaveState('gespeichert');
     } catch (e) {
+      unsaved = true;
+      if (e.name === 'AuthError') {
+        // keep the change on this device until the sign-in is renewed
+        localStorage.setItem('mp-pending', JSON.stringify({ base: lastSync, data }));
+        setSaveState('noch nicht gespeichert', true);
+        if (confirm('Die Google-Anmeldung ist abgelaufen. Jetzt neu verbinden? Deine Änderung bleibt erhalten.')) driveLogin(true);
+        return;
+      }
       console.error(e);
       setSaveState('Fehler beim Speichern!', true);
       alert('Speichern fehlgeschlagen: ' + e.message);
@@ -641,13 +849,24 @@ async function openDir(h) {
     }
     if (!confirm(`Der Ordner „${h.name}“ wirkt leer. Wenn dort schon Daten liegen, bitte abbrechen.\n\nWirklich neu und leer anfangen?`)) { dir = null; return; }
   }
-  if (/Android/i.test(navigator.userAgent) && !(await canWrite())) {
+  if (!h.isDrive && /Android/i.test(navigator.userAgent) && !(await canWrite())) {
     readOnly = true;
     alert('Auf diesem Gerät kann die App in den Ordner nicht schreiben. Du kannst alles ansehen und anhören, Änderungen werden aber nicht gespeichert.');
   }
   data = normalize(raw);
+  lastSync = 0;
+  unsaved = false;
+  localStorage.setItem('mp-store', h.isDrive ? 'drive' : 'folder');
   if (!raw) await flush(); else { await markSynced(); if (!readOnly) await dailyBackup(); }
   setSaveState(readOnly ? 'nur lesen' : '', readOnly);
+  const pending = h.isDrive && JSON.parse(localStorage.getItem('mp-pending') || 'null');
+  if (pending) {
+    if (pending.base === lastSync || confirm('Auf diesem Gerät liegt noch eine ungespeicherte Änderung, die Daten wurden aber inzwischen woanders geändert.\n\nOK: meine Version speichern und die andere überschreiben\nAbbrechen: meine Änderung verwerfen')) {
+      data = normalize(pending.data);
+      await flush();
+    }
+    if (!unsaved) localStorage.removeItem('mp-pending');
+  }
   loadUi();
   $('#start').hidden = true;
   $('#app').hidden = false;
@@ -656,7 +875,7 @@ async function openDir(h) {
 async function dailyBackup() {
   if (!data.albums.length && !data.posts.length && !data.comms.length) return;
   const path = `backups/data-${new Date().toISOString().slice(0, 10)}.json`;
-  try { await readFile(path); return; } catch { /* not yet there */ }
+  try { await readFile(path); return; } catch (e) { if (e.name !== 'NotFoundError') return; }
   try { await writeFile(path, JSON.stringify(data, null, 2)); } catch (e) { console.warn('Backup fehlgeschlagen', e); }
 }
 
@@ -664,23 +883,36 @@ const DATA_FOLDER = '04_Produktion';
 
 async function initStart() {
   const box = $('#startActions');
-  if (!('showDirectoryPicker' in window)) {
-    box.innerHTML = '<p class="warn">Dieser Browser erlaubt keinen direkten Ordnerzugriff. Bitte Chrome, Edge, Brave oder Arc verwenden (Safari und Firefox gehen nicht).</p>';
+  const phone = /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const drive = !!GOOGLE_CLIENT_ID && location.protocol.startsWith('http');
+  const canPick = 'showDirectoryPicker' in window;
+  const back = takeLoginResult();
+  if (drive && gToken) { await openDrive(); if (data) return; }
+  // Used Drive here before: connect again on its own. Only once, so a failed attempt cannot loop.
+  else if (drive && !back && localStorage.getItem('mp-store') === 'drive' && navigator.onLine) {
+    box.innerHTML = '<p class="muted">Google Drive wird verbunden …</p>';
+    driveLogin(true);
     return;
   }
+  const driveFirst = drive && (phone || !canPick || localStorage.getItem('mp-store') === 'drive');
   let h = null;
-  try { h = await kvGet('dir'); } catch { /* ignore */ }
+  if (canPick) try { h = await kvGet('dir'); } catch { /* ignore */ }
   if (h && h.name !== DATA_FOLDER) h = null;
   // Folder already allowed (e.g. "allow on every visit", or still granted from before)? Open it right away.
-  if (h) {
+  if (h && !driveFirst) {
     let p = 'prompt';
     try { p = await h.queryPermission({ mode: 'readwrite' }); } catch { /* ignore */ }
     if (p === 'granted') { await openDir(h); if (data) return; }
   }
-  box.innerHTML =
-    (h ? `<button class="primary" data-action="resume-folder">Weiter mit „${esc(h.name)}“</button>` : '') +
-    `<button class="${h ? '' : 'primary'}" data-action="pick-folder">${h ? 'Ordner neu wählen' : `Ordner „${DATA_FOLDER}“ wählen`}</button>` +
-    (h ? '' : `<p class="muted small">Google Drive → Meine Ablage → 04 Music → 01 My Music → 03 Onkel Pirmin → <b>${DATA_FOLDER}</b></p>`);
+  const driveBtn = drive ? `<button class="${driveFirst ? 'primary' : ''}" data-action="connect-drive">Mit Google Drive verbinden</button>` : '';
+  const main = driveFirst ? '' : 'primary';
+  const folderBtns = !canPick ? '' :
+    (h ? `<button class="${main}" data-action="resume-folder">Weiter mit „${esc(h.name)}“</button>` : '') +
+    `<button class="${h ? '' : main}" data-action="pick-folder">${h ? 'Ordner neu wählen' : `Ordner „${DATA_FOLDER}“ wählen`}</button>` +
+    (h || driveFirst ? '' : `<p class="muted small">Google Drive → Meine Ablage → 04 Music → 01 My Music → 03 Onkel Pirmin → <b>${DATA_FOLDER}</b></p>`);
+  box.innerHTML = (back?.error === 'access_denied' ? '<p class="warn">Google hat den Zugriff nicht erlaubt.</p>' : '') +
+    (driveFirst ? driveBtn + folderBtns : folderBtns + driveBtn) ||
+    '<p class="warn">Dieser Browser erlaubt keinen direkten Ordnerzugriff. Bitte Chrome, Edge, Brave oder Arc verwenden (Safari und Firefox gehen nicht).</p>';
 }
 
 /* ---------- Rendering ---------- */
@@ -964,7 +1196,7 @@ function postCard(p) {
   const where = [bandName(p.bandId), getAlbum(p.albumId)?.title].filter(Boolean).join(' · ');
   const when = p.status === 'posted' ? (p.postedAt ? 'gepostet ' + fmtDay(p.postedAt) : '') : (p.plannedAt ? 'geplant ' + fmtDay(p.plannedAt) : '');
   return `<div class="post-card" data-action="open-post" data-id="${p.id}">
-    <div class="thumb">${m ? mediaEl(m) : '<span class="small">keine Medien</span>'}${p.media.length > 1 ? `<span class="count">${p.media.length}</span>` : ''}</div>
+    <div class="thumb">${m ? (dir.isDrive && m.type.startsWith('video/') ? '<span class="small">▶ Video</span>' : mediaEl(m)) : '<span class="small">keine Medien</span>'}${p.media.length > 1 ? `<span class="count">${p.media.length}</span>` : ''}</div>
     <div class="pc-body">
       <div class="meta-row"><span class="status s-${p.status}">${POST_STATUS[p.status]}</span><span class="muted small">${POST_FORMAT[p.format] || ''}${when ? ' · ' + when : ''}</span></div>
       <div class="pc-title"><span class="pnr">#${p.nr}</span> ${esc(p.title || 'Ohne Titel')}</div>
@@ -1013,7 +1245,7 @@ function renderPostEditor(p) {
     <h2>Medien <span class="muted small">${p.media.length}</span></h2>
     <div class="media-grid">${p.media.map((m, i) => `
       <div class="media-item">
-        <div class="thumb">${mediaEl(m, true)}</div>
+        <div class="thumb">${dir.isDrive && m.type.startsWith('video/') && !mediaUrls.has(m.path) ? `<button data-action="load-media" data-id="${m.id}">▶ Video laden</button>` : mediaEl(m, true)}</div>
         <div class="media-name" title="${esc(m.name)}">${esc(m.name)} · ${fmtSize(m.size)}</div>
         <div class="media-actions">
           <span>
@@ -1366,8 +1598,11 @@ const actions = {
     if (p === 'granted') await openDir(h);
     else alert('Ohne Freigabe kann die App den Ordner nicht öffnen. Tipp: Wenn der Browser „Bei jedem Besuch zulassen“ anbietet, wähle das, dann fragt er nicht mehr.');
   },
+  'connect-drive'() { driveLogin(false); },
   async 'change-folder'() {
     if (saveTimer) await flush();
+    localStorage.removeItem('mp-store');
+    localStorage.removeItem('mp-google-user');
     location.reload();
   },
   'edit-default-tracks'() {
@@ -1673,6 +1908,11 @@ const actions = {
     if (mediaUrls.has(m.path)) { URL.revokeObjectURL(mediaUrls.get(m.path)); mediaUrls.delete(m.path); }
     p.media = p.media.filter(x => x !== m);
     commit();
+  },
+  'load-media'(el) {
+    const box = el.parentElement;
+    box.innerHTML = mediaEl(curPost().media.find(x => x.id === el.dataset.id), true);
+    hydrateMedia(box);
   },
   async 'media-download'(el) {
     const m = curPost().media.find(x => x.id === el.dataset.id);
