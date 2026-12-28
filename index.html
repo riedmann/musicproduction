@@ -1157,7 +1157,7 @@ function hydrateMedia(root) {
   });
 }
 const mediaEl = (m, controls) => m.type.startsWith('video/')
-  ? `<video data-path="${esc(m.path)}" muted playsinline preload="metadata" ${controls ? 'controls' : ''}></video>`
+  ? `<video data-path="${esc(m.path)}" playsinline preload="metadata" ${controls ? 'controls' : 'muted'}></video>`
   : `<img data-path="${esc(m.path)}" alt="">`;
 
 function renderSocial() {
