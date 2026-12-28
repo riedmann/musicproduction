@@ -990,6 +990,7 @@ function renderPostEditor(p) {
     <div class="page-head">
       <div><div class="crumb"><button class="link small" data-action="close-post">← Social Media</button></div><h1><span class="pnr">#${p.nr}</span> ${esc(p.title || 'Neuer Post')}</h1></div>
       <div class="head-actions">
+        <button data-action="share-instagram">Teilen mit Instagram</button>
         <button data-action="copy-caption">Text kopieren</button>
         ${p.status !== 'posted' ? '<button class="primary" data-action="mark-posted">Als gepostet markieren</button>' : ''}
         <button class="danger-text" data-action="delete-post">Löschen</button>
@@ -1144,6 +1145,7 @@ function renderCommList() {
   box.innerHTML = html;
 }
 
+let sharePrep = null; // media already loaded for a second tap on "Teilen mit Instagram"
 function downloadBlob(blob, name) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1592,6 +1594,51 @@ const actions = {
     const p = curPost();
     try { await navigator.clipboard.writeText(p.caption || ''); toast('Text kopiert'); }
     catch { alert('Kopieren nicht möglich. Bitte den Text im Feld markieren und mit ⌘C kopieren.'); }
+  },
+  // Hands the media to the phone's share sheet; the user picks Instagram and posts there. Instagram
+  // ignores text passed along, so the caption goes to the clipboard.
+  async 'share-instagram'(el) {
+    const p = curPost();
+    if (!p.media.length) { alert('Dieser Post hat noch kein Bild oder Video.'); return; }
+    let copied = true;
+    try { await navigator.clipboard.writeText(p.caption || ''); } catch { copied = false; }
+    const hint = copied ? 'Der Text ist kopiert.' : 'Der Text konnte nicht kopiert werden, bitte „Text kopieren“ antippen.';
+    const key = p.id + '|' + p.media.map(m => m.path).join('|');
+    const label = el.textContent;
+    let files = sharePrep?.key === key ? sharePrep.files : null;
+    const prepared = !!files;
+    if (!files) {
+      el.disabled = true;
+      el.textContent = 'Medien werden geladen …';
+      try {
+        files = [];
+        for (const m of p.media) files.push(new File([await (await readFile(m.path)).arrayBuffer()], m.name, { type: m.type }));
+      } catch (e) { alert(`Medien konnten nicht geladen werden (${e.name}): ${e.message}`); return; }
+      finally { el.disabled = false; el.textContent = label; }
+    }
+    sharePrep = null;
+    if (curPost() !== p) return;
+    const phone = /Android|iPhone|iPad/i.test(navigator.userAgent);
+    if (!phone || !navigator.canShare?.({ files })) {
+      files.forEach(f => downloadBlob(f, f.name));
+      alert(`${phone ? 'Dieser Browser kann die Medien nicht direkt teilen.' : 'Direkt teilen geht nur am Handy.'} Sie wurden stattdessen heruntergeladen. ${hint}`);
+      return;
+    }
+    try {
+      await navigator.share({ files });
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      if (e.name === 'NotAllowedError' && !prepared) {
+        // loading took too long for the browser to still count the tap: files are ready, one more tap shares them
+        sharePrep = { key, files };
+        el.textContent = 'Bereit – jetzt teilen';
+        return;
+      }
+      files.forEach(f => downloadBlob(f, f.name));
+      alert(`Teilen hat nicht geklappt (${e.name}), vielleicht sind die Medien zu groß. Sie wurden stattdessen heruntergeladen, du findest sie in Instagram in der Galerie. ${hint}`);
+      return;
+    }
+    if (copied) toast('Text kopiert – in Instagram einfügen');
   },
   'mark-posted'() {
     const p = curPost();
