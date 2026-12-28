@@ -475,21 +475,51 @@ async function dirFor(path, create) {
   const parts = path.split('/');
   const name = parts.pop();
   let d = dir;
-  for (const p of parts) d = await d.getDirectoryHandle(p, { create });
+  for (const p of parts) d = await findEntry(d, p, 'directory', create);
   return [d, name];
 }
+// Cloud folders on phones may not find an entry by name although it is listed. Look through the
+// listing before creating anything, otherwise Drive ends up with copies like "data (1).json".
+async function findEntry(d, name, kind, create) {
+  const get = o => kind === 'directory' ? d.getDirectoryHandle(name, o) : d.getFileHandle(name, o);
+  try { return await get(); }
+  catch (e) {
+    if (e.name !== 'NotFoundError') throw e;
+    for await (const h of d.values()) if (h.name === name && h.kind === kind) return h;
+    if (!create) throw e;
+    return get({ create: true });
+  }
+}
+let readOnly = false;
 async function writeFile(path, content) {
+  if (readOnly) throw new Error('Der Ordner ist auf diesem Gerät nur lesbar.');
   const [d, name] = await dirFor(path, true);
-  const fh = await d.getFileHandle(name, { create: true });
+  const fh = await findEntry(d, name, 'file', true);
   const w = await fh.createWritable();
   await w.write(content);
   await w.close();
 }
 async function readFile(path) {
   const [d, name] = await dirFor(path, false);
-  return (await d.getFileHandle(name)).getFile();
+  return (await findEntry(d, name, 'file')).getFile();
+}
+// Writing into a cloud folder can fail on Android and leave an empty file behind. Try it on a
+// scratch file (create, overwrite, read back) before touching the real data.
+async function canWrite() {
+  const name = 'schreibtest.txt';
+  let ok = false;
+  try {
+    for (const text of ['test 1', 'test zwei']) {
+      await writeFile(name, text);
+      ok = await (await readFile(name)).text() === text;
+      if (!ok) break;
+    }
+  } catch (e) { console.warn('Schreibtest fehlgeschlagen', e); ok = false; }
+  await removeFile(name);
+  return ok;
 }
 async function removeFile(path) {
+  if (readOnly) return;
   try { const [d, name] = await dirFor(path, false); await d.removeEntry(name); }
   catch (e) { console.warn('Konnte Datei nicht löschen', path, e); }
 }
@@ -500,7 +530,7 @@ let lastSync = 0, writing = false, reloading = false;
 
 // remember the file's timestamp after our own read/write, so outside changes can be told apart
 async function markSynced() {
-  try { lastSync = (await (await dir.getFileHandle('data.json')).getFile()).lastModified; } catch { /* ignore */ }
+  try { lastSync = (await readFile('data.json')).lastModified; } catch { /* ignore */ }
 }
 
 // data.json changed by someone else (e.g. Claude or another device via cloud sync)? Reload it.
@@ -510,7 +540,7 @@ async function checkExternalChange() {
   if (ae && (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' && !['checkbox', 'file'].includes(ae.type)))) return;
   if ($('#carryDialog').open) return;
   let f;
-  try { f = await (await dir.getFileHandle('data.json')).getFile(); } catch { return; }
+  try { f = await readFile('data.json'); } catch { return; }
   if (f.lastModified <= lastSync) return;
   reloading = true;
   try {
@@ -534,11 +564,17 @@ function setSaveState(text, err) {
   el.classList.toggle('err', !!err);
 }
 function save() {
+  if (readOnly) {
+    setSaveState('nur lesen', true);
+    toast('Nur lesen: Diese Änderung wird nicht gespeichert');
+    return;
+  }
   setSaveState('speichert …');
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, 300);
 }
 function flush() {
+  if (readOnly) return saveChain;
   clearTimeout(saveTimer);
   saveTimer = null;
   saveChain = saveChain.then(async () => {
@@ -587,16 +623,31 @@ const nextPostNr = () => Math.max(0, ...data.posts.map(p => p.nr || 0)) + 1;
 
 async function openDir(h) {
   dir = h;
+  readOnly = false;
   // keep the saved folder handle from being cleared by the browser (esp. on phones)
   try { navigator.storage?.persist?.(); } catch { /* ignore */ }
   let raw = null;
   try {
     raw = JSON.parse(await (await readFile('data.json')).text());
   } catch (e) {
-    if (e.name !== 'NotFoundError') { alert('data.json konnte nicht gelesen werden: ' + e.message); dir = null; return; }
+    if (e.name !== 'NotFoundError') { alert(`data.json konnte nicht gelesen werden (${e.name}): ${e.message}`); dir = null; return; }
+    // Never start with empty data silently: the real file may just not be visible here.
+    const names = [];
+    try { for await (const x of h.values()) names.push(x.name); }
+    catch (e2) { alert(`Der Ordner „${h.name}“ konnte nicht gelesen werden (${e2.name}): ${e2.message}`); dir = null; return; }
+    if (names.length) {
+      alert(`Im Ordner „${h.name}“ wurde keine data.json gefunden. Es wurde nichts verändert.\n\nSichtbar sind: ${names.slice(0, 12).join(', ')}`);
+      dir = null; return;
+    }
+    if (!confirm(`Der Ordner „${h.name}“ wirkt leer. Wenn dort schon Daten liegen, bitte abbrechen.\n\nWirklich neu und leer anfangen?`)) { dir = null; return; }
+  }
+  if (/Android/i.test(navigator.userAgent) && !(await canWrite())) {
+    readOnly = true;
+    alert('Auf diesem Gerät kann die App in den Ordner nicht schreiben. Du kannst alles ansehen und anhören, Änderungen werden aber nicht gespeichert.');
   }
   data = normalize(raw);
-  if (!raw) await flush(); else { await markSynced(); await dailyBackup(); }
+  if (!raw) await flush(); else { await markSynced(); if (!readOnly) await dailyBackup(); }
+  setSaveState(readOnly ? 'nur lesen' : '', readOnly);
   loadUi();
   $('#start').hidden = true;
   $('#app').hidden = false;
@@ -1288,7 +1339,7 @@ async function deleteSongData(s) {
   data.versions = data.versions.filter(v => v.songId !== s.id);
   data.songs = data.songs.filter(x => x !== s);
   vids.forEach(id => peakCache.delete(id));
-  try { await (await dir.getDirectoryHandle('audio')).removeEntry(s.id, { recursive: true }); } catch { /* none */ }
+  if (!readOnly) try { await (await dir.getDirectoryHandle('audio')).removeEntry(s.id, { recursive: true }); } catch { /* none */ }
 }
 
 /* ---------- Actions ---------- */
@@ -1553,7 +1604,7 @@ const actions = {
   async 'delete-post'() {
     const p = curPost();
     if (!confirm(`Post „${p.title || 'Ohne Titel'}“ mit ${p.media.length} Mediendatei(en) löschen?`)) return;
-    try { await (await dir.getDirectoryHandle('social')).removeEntry(p.id, { recursive: true }); } catch { /* none */ }
+    if (!readOnly) try { await (await dir.getDirectoryHandle('social')).removeEntry(p.id, { recursive: true }); } catch { /* none */ }
     p.media.forEach(m => { if (mediaUrls.has(m.path)) { URL.revokeObjectURL(mediaUrls.get(m.path)); mediaUrls.delete(m.path); } });
     data.posts = data.posts.filter(x => x !== p);
     ui.postId = null;
